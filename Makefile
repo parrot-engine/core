@@ -2,13 +2,10 @@ BUILD_NAME=$(shell $(CC) -dumpmachine)
 
 SRC_DIR=src
 SRC_DIR=src
-ROOT_BUILD_DIR=build
-BUILD_DIR=$(ROOT_BUILD_DIR)/$(BUILD_NAME)
+BUILD_DIR=$(BUILD_DIR)/$(BUILD_NAME)
 
 CC=gcc
 AR=ar
-
-BEAR=bear
 
 CFLAGS += -std=c99 -pedantic-errors
 CFLAGS += -Wall -Werror
@@ -19,25 +16,26 @@ CFLAGS += $(EXTRA_CFLAGS) $(EXTRA_FLAGS)
 SRCS=$(shell find $(SRC_DIR) -type f -name "*.c")
 OBJS=$(patsubst %, $(BUILD_DIR)/%.o, $(SRCS))
 
-OUTPUT=$(BUILD_DIR)/libparrotcore.a
+OUTPUT_STATIC=$(BUILD_DIR)/libparrotcore.a
 TEST=$(BUILD_DIR)/test
 
-.PHONY: all clean test
+.PHONY: all
+all: $(OUTPUT_STATIC)
 
-all: $(OUTPUT)
-
-$(OUTPUT): $(OBJS)
+$(OUTPUT_STATIC): $(OBJS)
 	$(AR) rcs $@ $(OBJS)
 
+.PHONY: test
 test: $(TEST)
 	exec $(TEST)
 
-$(TEST): $(OUTPUT) test.c
-	$(CC) $(CFLAGS) -o $@ $(shell pwd)/test.c $(OUTPUT) -lm
+$(TEST): $(OUTPUT_STATIC) test.c
+	$(CC) $(CFLAGS) -o $@ $(shell pwd)/test.c $(OUTPUT_STATIC) -lm
 
 $(BUILD_DIR)/%.o: %
 	mkdir -p $(dir $@)
-	$(BEAR) -a -- $(CC) $(CFLAGS) -c -o $@ $(shell pwd)/$<
+	$(CC) $(CFLAGS) -c -o $@ $(shell pwd)/$<
 
+.PHONY: clean
 clean:
 	rm -r $(BUILD_DIR)
