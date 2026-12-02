@@ -7,9 +7,13 @@
 #include "parrot/core/reflect.h"
 #include "parrot/core/util.h"
 
-#define PARROT_PI (3.1415926)
+#define ParrotReal_PI ParrotReal_from(3.1415926)
 
-/// 48.16 fixed point
+#define PARROT_CLAMP(min, value, max) PARROT_MAX(min, PARROT_MIN(value, max))
+#define PARROT_MIN(a, b) ((a) > (b) ? (b) : (a))
+#define PARROT_MAX(a, b) ((a) > (b) ? (a) : (b))
+
+/// Q48.16
 typedef int64_t ParrotFixed64i;
 #define ParrotFixed64i_MIN ((int64_t)-281474976710657)
 #define ParrotFixed64i_MAX ((int64_t)281474976710657)
@@ -17,7 +21,7 @@ typedef int64_t ParrotFixed64i;
 #define ParrotFixed64i_from_double(n)                                                                                   \
     ((ParrotFixed64i)(PARROT_CLAMP(ParrotFixed64i_MIN, n, ParrotFixed64i_MAX) * 65536.0f + 0.5f) - ((n) < 0))
 
-/// 32.32 fixed point
+/// Q32.32
 typedef int64_t ParrotFixed64s;
 #define ParrotFixed64s_MIN ((int64_t)-2147483647)
 #define ParrotFixed64s_MAX ((int64_t)2147483647)
@@ -25,7 +29,7 @@ typedef int64_t ParrotFixed64s;
 #define ParrotFixed64s_from_double(n)                                                                                   \
     ((ParrotFixed64s)(PARROT_CLAMP(ParrotFixed64s_MIN, n, ParrotFixed64s_MAX) * 2147483648.0f + 0.5f) - ((n) < 0))
 
-/// 16.48 fixed point
+/// Q16.48
 typedef int64_t ParrotFixed64f;
 #define ParrotFixed64f_MIN ((int64_t)-65535)
 #define ParrotFixed64f_MAX ((int64_t)65535)
@@ -33,7 +37,7 @@ typedef int64_t ParrotFixed64f;
 #define ParrotFixed64f_from_double(n)                                                                                   \
     ((ParrotFixed64f)(PARROT_CLAMP(ParrotFixed64f_MIN, n, ParrotFixed64f_MAX) * 281474976710658.0f + 0.5f) - ((n) < 0))
 
-/// 24.8 fixed point
+/// Q24.8
 typedef int32_t ParrotFixed32i;
 #define ParrotFixed32i_MIN ((int32_t)-8388607)
 #define ParrotFixed32i_MAX ((int32_t)8388607)
@@ -41,7 +45,7 @@ typedef int32_t ParrotFixed32i;
 #define ParrotFixed32i_from_float(n)                                                                                    \
     ((ParrotFixed32i)(PARROT_CLAMP(ParrotFixed32i_MIN, n, ParrotFixed32i_MAX) * 256.0f + 0.5f) - ((n) < 0))
 
-/// 16.16 fixed point
+/// Q16.16
 typedef int32_t ParrotFixed32s;
 #define ParrotFixed32s_MIN ((int32_t)-32767)
 #define ParrotFixed32s_MAX ((int32_t)32767)
@@ -81,18 +85,18 @@ typedef int16_t ParrotFixed16f;
 #define ParrotFixed16f_from_float(n)                                                                                    \
     ((ParrotFixed16f)(PARROT_CLAMP(ParrotFixed16f_MIN, n, ParrotFixed16f_MAX) * 4096.0f + 0.5f) - ((n) < 0))
 
-#ifndef PARROT_DOUBLE_PRECISION
-#define ParrotReal float
-#define ParrotReal_sqrt sqrtf
-#define ParrotReal_sin sinf
-#define ParrotReal_cos cosf
-#define ParrotReal_atan2 atan2f
-#else
+#if defined(PARROT_FIXED_OVERRIDE_FIXED)
+#define ParrotReal ParrotFixed32i
+#define ParrotReal_from(n) ParrotFixed32i_from_float(n)
+#define ParrotReal_double(n) ParrotFixed32i_to_float(n)
+#elif defined(PARROT_FIXED_OVERRIDE_DOUBLE)
 #define ParrotReal double
-#define ParrotReal_sqrt sqrt
-#define ParrotReal_sin sin
-#define ParrotReal_cos cos
-#define ParrotReal_atan2 atan2
+#define ParrotReal_from(n) (n)
+#define ParrotReal_double(n) (n)
+#else
+#define ParrotReal float
+#define ParrotReal_from(n) (n)
+#define ParrotReal_double(n) ((float)(n))
 #endif
 
 #ifdef PARROT_CORE_REFLECT_H_
@@ -105,15 +109,15 @@ static const ParrotReflectDescription ParrotReal_description[] = {
 };
 #endif
 
-#define PARROT_CLAMP(min, value, max) PARROT_MAX(min, PARROT_MIN(value, max))
-#define PARROT_MIN(a, b) ((a) > (b) ? (b) : (a))
-#define PARROT_MAX(a, b) ((a) > (b) ? (a) : (b))
+PARROT_API ParrotReal ParrotReal_sin(ParrotReal x);
+PARROT_API ParrotReal ParrotReal_cos(ParrotReal x);
+PARROT_API ParrotReal ParrotReal_sqrt(ParrotReal x);
+PARROT_API ParrotReal ParrotReal_abs(ParrotReal x);
+PARROT_API ParrotReal ParrotReal_mod(ParrotReal x, ParrotReal y);
+PARROT_API ParrotReal ParrotReal_lerp(ParrotReal a, ParrotReal b, ParrotReal t);
 
-PARROT_API ParrotReal Parrot_lerp(ParrotReal a, ParrotReal b, ParrotReal t);
 PARROT_API float Parrot_lerpf(float a, float b, float t);
-PARROT_API double Parrot_lerpd(double a, double b, double t);
-
-PARROT_API void ParrotReal_to_float_array(const ParrotReal *src, float *dest, size_t count);
+PARROT_API double Parrot_lerp(double a, double b, double t);
 
 typedef enum {
     ParrotAxis_X = 0,
@@ -298,38 +302,34 @@ typedef enum {
 } ParrotColorFormat;
 
 typedef struct {
-    // [0.0, 1.0]
-    float r;
-    // [0.0, 1.0]
-    float g;
-    // [0.0, 1.0]
-    float b;
-    // [0.0, 1.0]
-    float a;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+    uint8_t a;
 } ParrotColor;
 
 static const ParrotReflectDescription ParrotColor_description[] = {
     PARROT_REFLECT_TYPE_HEADER(ParrotColor, NULL),
 
-    PARROT_REFLECT_TYPE_FIELD(ParrotColor, float, r, , NULL),
-    PARROT_REFLECT_TYPE_FIELD(ParrotColor, float, g, , NULL),
-    PARROT_REFLECT_TYPE_FIELD(ParrotColor, float, b, , NULL),
-    PARROT_REFLECT_TYPE_FIELD(ParrotColor, float, a, , NULL),
+    PARROT_REFLECT_TYPE_FIELD(ParrotColor, uint8_t, r, , NULL),
+    PARROT_REFLECT_TYPE_FIELD(ParrotColor, uint8_t, g, , NULL),
+    PARROT_REFLECT_TYPE_FIELD(ParrotColor, uint8_t, b, , NULL),
+    PARROT_REFLECT_TYPE_FIELD(ParrotColor, uint8_t, a, , NULL),
 
     PARROT_REFLECT_END(),
 };
 
 PARROT_API ParrotColor ParrotColor_new(uint8_t r, uint8_t g, uint8_t b);
-PARROT_API ParrotColor ParrotColor_newf(float r, float g, float b);
+PARROT_API ParrotColor ParrotColor_newf(ParrotReal r, ParrotReal g, ParrotReal b);
 PARROT_API ParrotColor ParrotColor_newa(uint8_t r, uint8_t g, uint8_t b, uint8_t a);
-PARROT_API ParrotColor ParrotColor_newaf(float r, float g, float b, float a);
+PARROT_API ParrotColor ParrotColor_newaf(ParrotReal r, ParrotReal g, ParrotReal b, ParrotReal a);
 
 PARROT_API ParrotColor ParrotColor_from(ParrotColorFormat format, uint32_t color);
 PARROT_API uint32_t ParrotColor_to(ParrotColor self, ParrotColorFormat format);
 
 PARROT_API ParrotColor ParrotColor_mul(ParrotColor a, ParrotColor b);
 PARROT_API ParrotColor ParrotColor_blend(ParrotColor a, ParrotColor b);
-PARROT_API ParrotColor ParrotColor_lerp(ParrotColor a, ParrotColor b, float t);
+PARROT_API ParrotColor ParrotColor_lerp(ParrotColor a, ParrotColor b, ParrotReal t);
 
 #define ParrotColor_CLEAR ((ParrotColor){.r = 0.0, .g = 0.0, .b = 0.0, .a = 0.0})
 #define ParrotColor_BLACK ((ParrotColor){.r = 0.0, .g = 0.0, .b = 0.0, .a = 1.0})

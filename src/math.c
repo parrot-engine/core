@@ -1,21 +1,109 @@
 #include "parrot/core/math.h"
+#include "parrot/core/util.h"
+#include <math.h>
+#include <stddef.h>
 
-ParrotReal Parrot_lerp(ParrotReal a, ParrotReal b, ParrotReal t) {
-    return (1 - t) * a + t * b;
+extern uint16_t ParrotReal_sine_table[512];
+
+ParrotReal ParrotReal_sin(ParrotReal x) {
+#if defined(PARROT_FIXED_OVERRIDE_FIXED)
+    ParrotReal quarter = ParrotReal_PI / 2;
+    size_t entry_count = PARROT_ARRAY_LEN(ParrotReal_sine_table);
+    ParrotReal entry_count_real = ParrotReal_from((ParrotReal)entry_count);
+
+    ParrotReal scaled = x / quarter * entry_count;
+    ParrotReal index = ParrotReal_mod(scaled, entry_count * 4);
+
+    bool flip = false;
+
+    if (index >= entry_count_real * 2) {
+        flip = true;
+        index -= entry_count * 2;
+    }
+
+    if (index >= entry_count_real) {
+        index = entry_count_real - (index - entry_count_real);
+    }
+
+    size_t next_index = PARROT_MIN(ParrotReal_double(index) + 1, entry_count);
+    ParrotReal v0 = ParrotReal_from(ParrotReal_sine_table[index] / (float)UINT16_MAX);
+    ParrotReal v1 = ParrotReal_from(ParrotReal_sine_table[next_index] / (float)UINT16_MAX);
+
+    ParrotReal value = ParrotReal_lerp(v0, v1, index);
+    return flip ? -value : value;
+#elif defined(PARROT_FIXED_OVERRIDE_DOUBLE)
+    return sin(x);
+#else
+    return sinf(x);
+#endif
+}
+
+ParrotReal ParrotReal_cos(ParrotReal x) {
+#if defined(PARROT_FIXED_OVERRIDE_FIXED)
+    return ParrotReal_sin(x + ParrotReal_PI / 2);
+#elif defined(PARROT_FIXED_OVERRIDE_DOUBLE)
+    return sin(x);
+#else
+    return sinf(x);
+#endif
+}
+
+ParrotReal ParrotReal_sqrt(ParrotReal x) {
+#if defined(PARROT_FIXED_OVERRIDE_FIXED)
+    if (x <= 0) {
+        return ParrotReal_from(0);
+    }
+
+    ParrotReal guess = x / 2;
+    for (int i = 0; i < 16; i++) {
+        ParrotReal next = (guess + x / guess) / 2;
+        if (next == guess) {
+            break;
+        }
+        guess = next;
+    }
+
+    return guess;
+#elif defined(PARROT_FIXED_OVERRIDE_DOUBLE)
+    return sqrt(x);
+#else
+    return sqrtf(x);
+#endif
+}
+
+ParrotReal ParrotReal_abs(ParrotReal x) {
+    return x < 0 ? -x : x;
+}
+
+ParrotReal ParrotReal_mod(ParrotReal x, ParrotReal y) {
+#if defined(PARROT_FIXED_OVERRIDE_FIXED)
+    bool flip = x < 0;
+    if (flip) {
+        x = -x;
+    }
+
+    while (x >= y) {
+        x -= y;
+    }
+
+    return !flip ? x : -x;
+#elif defined(PARROT_FIXED_OVERRIDE_DOUBLE)
+    return fmod(x, y);
+#else
+    return fmodf(x, y);
+#endif
+}
+
+ParrotReal ParrotReal_lerp(ParrotReal a, ParrotReal b, ParrotReal t) {
+    return (ParrotReal_from(1) - t) * a + t * b;
 }
 
 float Parrot_lerpf(float a, float b, float t) {
     return (1 - t) * a + t * b;
 }
 
-double Parrot_lerpd(double a, double b, double t) {
+double Parrot_lerp(double a, double b, double t) {
     return (1 - t) * a + t * b;
-}
-
-void ParrotReal_to_float_array(const ParrotReal *src, ParrotReal *dest, size_t count) {
-    for (size_t i = 0; i < count; i++) {
-        dest[i] = src[i];
-    }
 }
 
 ParrotVec2 ParrotVec2_n(ParrotReal n) {
@@ -177,14 +265,14 @@ ParrotMat ParrotMat_inverse(ParrotMat matrix) {
     for (int y = 0; y < 4; y++) {
         for (int x = 0; x < 4; x++) {
             aug[y][x] = matrix.data[x][y];
-            aug[y][x + 4] = (x == y) ? 1.0f : 0.0f;
+            aug[y][x + 4] = (x == y) ? ParrotReal_from(1.0f) : ParrotReal_from(0.0f);
         }
     }
 
     for (int col = 0; col < 4; col++) {
         int pivot = col;
         for (int row = col + 1; row < 4; row++) {
-            if (fabsf(aug[row][col]) > fabsf(aug[pivot][col]))
+            if (ParrotReal_abs(aug[row][col]) > ParrotReal_abs(aug[pivot][col]))
                 pivot = row;
         }
 
@@ -196,7 +284,7 @@ ParrotMat ParrotMat_inverse(ParrotMat matrix) {
             }
         }
 
-        if (fabsf(aug[col][col]) < 1e-6f) {
+        if (ParrotReal_abs(aug[col][col]) < ParrotReal_from(1e-6)) {
             return result;
         }
 
@@ -285,16 +373,16 @@ ParrotMat_ortho(ParrotReal left, ParrotReal right, ParrotReal bottom, ParrotReal
     ParrotReal height = top - bottom;
     ParrotReal total_distance = far - near;
 
-    matrix.data[0][0] = 2.0 / width;
+    matrix.data[0][0] = ParrotReal_from(2.0) / width;
 
-    matrix.data[1][1] = 2.0 / height;
+    matrix.data[1][1] = ParrotReal_from(2.0) / height;
 
-    matrix.data[2][2] = -2.0 / total_distance;
+    matrix.data[2][2] = ParrotReal_from(-2.0) / total_distance;
 
     matrix.data[3][0] = -(right + left) / width;
     matrix.data[3][1] = -(top + bottom) / height;
     matrix.data[3][2] = -(far + near) / total_distance;
-    matrix.data[3][3] = 1.0;
+    matrix.data[3][3] = ParrotReal_from(1.0);
 
     return matrix;
 }
@@ -371,21 +459,22 @@ ParrotColor ParrotColor_new(uint8_t r, uint8_t g, uint8_t b) {
     return ParrotColor_newa(r, g, b, 255);
 }
 
-ParrotColor ParrotColor_newf(float r, float g, float b) {
-    return ParrotColor_newaf(r, g, b, 1);
+ParrotColor ParrotColor_newf(ParrotReal r, ParrotReal g, ParrotReal b) {
+    return ParrotColor_newaf(r, g, b, ParrotReal_from(1));
 }
 
 ParrotColor ParrotColor_newa(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
-    return ParrotColor_newaf((float)r / 255, (float)g / 255, (float)b / 255, (float)a / 255);
+    return (ParrotColor){
+        .r = r,
+        .g = g,
+        .b = b,
+        .a = a,
+    };
 }
 
-ParrotColor ParrotColor_newaf(float r, float g, float b, float a) {
-    return (ParrotColor){
-        .r = PARROT_CLAMP(0.0, r, 1.0),
-        .g = PARROT_CLAMP(0.0, g, 1.0),
-        .b = PARROT_CLAMP(0.0, b, 1.0),
-        .a = PARROT_CLAMP(0.0, a, 1.0),
-    };
+ParrotColor ParrotColor_newaf(ParrotReal r, ParrotReal g, ParrotReal b, ParrotReal a) {
+    return ParrotColor_newa(
+        r * ParrotReal_from(255), g * ParrotReal_from(255), b * ParrotReal_from(255), a * ParrotReal_from(255));
 }
 
 ParrotColor ParrotColor_from(ParrotColorFormat format, uint32_t color) {
@@ -401,18 +490,10 @@ ParrotColor ParrotColor_from(ParrotColorFormat format, uint32_t color) {
 uint32_t ParrotColor_to(ParrotColor self, ParrotColorFormat format) {
     switch (format) {
     case ParrotColorFormat_RGBA8888: {
-        uint8_t r = PARROT_CLAMP(0.0, self.r, 1.0) * 255;
-        uint8_t g = PARROT_CLAMP(0.0, self.g, 1.0) * 255;
-        uint8_t b = PARROT_CLAMP(0.0, self.b, 1.0) * 255;
-        uint8_t a = PARROT_CLAMP(0.0, self.a, 1.0) * 255;
-        return ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+        return ((uint32_t)self.a << 24) | ((uint32_t)self.r << 16) | ((uint32_t)self.g << 8) | self.b;
     } break;
     case ParrotColorFormat_BGRA8888: {
-        uint8_t r = PARROT_CLAMP(0.0, self.r, 1.0) * 255;
-        uint8_t g = PARROT_CLAMP(0.0, self.g, 1.0) * 255;
-        uint8_t b = PARROT_CLAMP(0.0, self.b, 1.0) * 255;
-        uint8_t a = PARROT_CLAMP(0.0, self.a, 1.0) * 255;
-        return ((uint32_t)a << 24) | ((uint32_t)b << 16) | ((uint32_t)g << 8) | r;
+        return ((uint32_t)self.a << 24) | ((uint32_t)self.b << 16) | ((uint32_t)self.g << 8) | self.r;
     } break;
     }
     return 0;
@@ -423,10 +504,12 @@ ParrotColor ParrotColor_mul(ParrotColor a, ParrotColor b) {
 }
 
 ParrotColor ParrotColor_blend(ParrotColor a, ParrotColor b) {
-    return ParrotColor_lerp(a, b, 0.5);
+    return ParrotColor_lerp(a, b, ParrotReal_from(0.5));
 }
 
-ParrotColor ParrotColor_lerp(ParrotColor a, ParrotColor b, float t) {
-    return ParrotColor_newaf(
-        Parrot_lerpf(a.r, b.r, t), Parrot_lerpf(a.g, b.g, t), Parrot_lerpf(a.b, b.b, t), Parrot_lerpf(a.a, b.a, t));
+ParrotColor ParrotColor_lerp(ParrotColor a, ParrotColor b, ParrotReal t) {
+    return ParrotColor_newaf(ParrotReal_lerp(a.r, b.r, t),
+                             ParrotReal_lerp(a.g, b.g, t),
+                             ParrotReal_lerp(a.b, b.b, t),
+                             ParrotReal_lerp(a.a, b.a, t));
 }

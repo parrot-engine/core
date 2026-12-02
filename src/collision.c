@@ -23,8 +23,8 @@ project(ParrotVec3 axis, ParrotVec3 p0, ParrotVec3 p1, ParrotVec3 p2, ParrotReal
     ParrotReal d0 = ParrotVec3_dot(axis, p0);
     ParrotReal d1 = ParrotVec3_dot(axis, p1);
     ParrotReal d2 = ParrotVec3_dot(axis, p2);
-    *out_min = fminf(d0, fminf(d1, d2));
-    *out_max = fmaxf(d0, fmaxf(d1, d2));
+    *out_min = PARROT_MIN(d0, PARROT_MIN(d1, d2));
+    *out_max = PARROT_MAX(d0, PARROT_MAX(d1, d2));
 }
 
 static bool test_axis(ParrotVec3 raw_axis,
@@ -36,10 +36,6 @@ static bool test_axis(ParrotVec3 raw_axis,
                       ParrotVec3 b2,
                       ParrotReal *io_best_depth,
                       ParrotVec3 *io_best_normal) {
-    ParrotReal len = ParrotVec3_length(raw_axis);
-    if (len < 1e-10f)
-        return true;
-
     ParrotVec3 n = ParrotVec3_normalize(raw_axis);
 
     ParrotReal a_min, a_max, b_min, b_max;
@@ -50,14 +46,16 @@ static bool test_axis(ParrotVec3 raw_axis,
         return false;
     }
 
-    ParrotReal depth = fminf(a_max - b_min, b_max - a_min);
+    ParrotReal depth = PARROT_MIN(a_max - b_min, b_max - a_min);
 
     if (depth < *io_best_depth) {
         *io_best_depth = depth;
 
-        ParrotReal ca = (ParrotVec3_dot(n, a0) + ParrotVec3_dot(n, a1) + ParrotVec3_dot(n, a2)) * (1.0f / 3.0f);
-        ParrotReal cb = (ParrotVec3_dot(n, b0) + ParrotVec3_dot(n, b1) + ParrotVec3_dot(n, b2)) * (1.0f / 3.0f);
-        *io_best_normal = (ca >= cb) ? n : ParrotVec3_scale(n, -1.0f);
+        ParrotReal ca =
+            (ParrotVec3_dot(n, a0) + ParrotVec3_dot(n, a1) + ParrotVec3_dot(n, a2)) * ParrotReal_from(1.0f / 3.0f);
+        ParrotReal cb =
+            (ParrotVec3_dot(n, b0) + ParrotVec3_dot(n, b1) + ParrotVec3_dot(n, b2)) * ParrotReal_from(1.0f / 3.0f);
+        *io_best_normal = (ca >= cb) ? n : ParrotVec3_scale(n, ParrotReal_from(-1.0f));
     }
 
     return true;
@@ -109,7 +107,7 @@ bool ParrotCollisionShape_collision(const ParrotCollisionShape *a,
         }
     }
 
-    ParrotReal best_depth = FLT_MAX;
+    ParrotReal best_depth = INT32_MAX;
     ParrotVec3 best_normal = ParrotVec3_n(0);
 
     for (int i = 0; i < 11; i++) {
@@ -121,7 +119,7 @@ bool ParrotCollisionShape_collision(const ParrotCollisionShape *a,
     if (out_info_or_null) {
         out_info_or_null->normal = best_normal;
         out_info_or_null->depth = best_depth;
-        out_info_or_null->point = deepest_vertex(ParrotVec3_scale(best_normal, -1.0f), b0, b1, b2);
+        out_info_or_null->point = deepest_vertex(ParrotVec3_scale(best_normal, ParrotReal_from(-1.0f)), b0, b1, b2);
     }
 
     return true;
@@ -140,7 +138,7 @@ bool ParrotCollisionShape_raycast(const ParrotCollisionShape *shape, ParrotVec3 
     ParrotVec3 h = cross(direction, ac);
     ParrotReal det = ParrotVec3_dot(ab, h);
 
-    if (fabsf(det) < 1e-8f) {
+    if (ParrotReal_abs(det) < 1e-8f) {
         return false;
     }
 

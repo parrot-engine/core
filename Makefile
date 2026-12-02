@@ -2,7 +2,7 @@ BUILD_NAME=$(shell $(CC) -dumpmachine)
 
 SRC_DIR=src
 SRC_DIR=src
-BUILD_DIR=$(BUILD_DIR)/$(BUILD_NAME)
+BUILD_DIR=build/$(BUILD_NAME)
 
 CC=gcc
 AR=ar
