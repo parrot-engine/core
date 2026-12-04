@@ -11,6 +11,15 @@
 #define PARROT_C(...) __VA_ARGS__
 #endif
 
+// Windows is weird
+#if defined(WIN32) || defined(_WIN32)
+#define PARROT_IMPORT __declspec(dllimport)
+#define PARROT_EXPORT __declspec(dllexport)
+#else
+#define PARROT_IMPORT
+#define PARROT_EXPORT
+#endif
+
 #define PARROT_API PARROT_CPP(extern "C")
 
 #include <stdarg.h>
