@@ -93,23 +93,28 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
     ctx->ruleset = ruleset;
 
     while (*str) {
-        size_t rule_index = 0;
-
         const char *match = str;
-        size_t match_size = 0;
 
+        size_t best_match_rule_index = 0;
+        size_t best_match_size = 0;
+
+        size_t rule_index = 0;
         for (;;) {
-            match_size = lexer_rule_match_count_or_zero(ctx, rule_index, str);
-            if (match_size > 0) {
-                str += match_size;
-                break;
+            size_t match_size = lexer_rule_match_count_or_zero(ctx, rule_index, str);
+            if (match_size > best_match_size) {
+                best_match_size = match_size;
+                best_match_rule_index = rule_index;
             }
 
-            // An END token returns 1
-            rule_index++;
+            // The macros force you to pass a token into `END`
+            if (ruleset[++rule_index].type == ParrotLexerRuleType_END) {
+                break;
+            }
         }
 
-        const ParrotLexerRule *rule = &ruleset[rule_index];
+        str += best_match_size;
+
+        const ParrotLexerRule *rule = &ruleset[best_match_rule_index];
 
         if (rule->token < 0) {
             continue;
@@ -119,7 +124,7 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
                          (ParrotLexerToken){
                              .token = rule->token,
                              .position = match,
-                             .size = match_size,
+                             .size = best_match_size,
                          });
     }
 
