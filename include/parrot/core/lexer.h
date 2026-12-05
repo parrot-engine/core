@@ -37,17 +37,23 @@ typedef struct {
         .token = p_other_token,                                                                                         \
     }
 
-#define PARROT_LEXER_RULE_REGEX_TOKEN(p_token, p_regex, p_borrow)                                                       \
+#define PARROT_LEXER_RULE_REGEX_TOKEN(p_token, p_regex)                                                                 \
     {                                                                                                                   \
         .type = ParrotLexerRuleType_REGEX,                                                                              \
         .token = p_token,                                                                                               \
         .data =                                                                                                         \
             {                                                                                                           \
-                .regex =                                                                                                \
-                    {                                                                                                   \
-                        .regex = p_regex,                                                                               \
-                        .borrow = p_borrow,                                                                             \
-                    },                                                                                                  \
+                .regex = p_regex,                                                                                       \
+            },                                                                                                          \
+    }
+
+#define PARROT_LEXER_RULE_REGEX_OBJECT_TOKEN(p_token, p_regex)                                                          \
+    {                                                                                                                   \
+        .type = ParrotLexerRuleType_REGEX_OBJECT,                                                                       \
+        .token = p_token,                                                                                               \
+        .data =                                                                                                         \
+            {                                                                                                           \
+                .regex_object = p_regex,                                                                                \
             },                                                                                                          \
     }
 
@@ -59,7 +65,7 @@ typedef struct {
             {                                                                                                           \
                 .func =                                                                                                 \
                     {                                                                                                   \
-                        .match = p_match_count_or_zero,                                                                 \
+                        .match_count_or_zero = p_match_count_or_zero,                                                   \
                         .ctx = p_ctx,                                                                                   \
                     },                                                                                                  \
             },                                                                                                          \
