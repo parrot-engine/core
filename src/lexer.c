@@ -2,6 +2,7 @@
 #include "parrot/core/array.h"
 #include "parrot/core/regex.h"
 #include "parrot/core/scope.h"
+#include "parrot/core/util.h"
 
 struct ParrotLexer {
     ParrotScope *scope;
@@ -56,6 +57,7 @@ static size_t lexer_rule_match_count_or_zero(LexerContext *ctx, size_t rule_inde
     case ParrotLexerRuleType_REGEX: {
         if (!ctx->rule_cache[rule_index].regex) {
             ctx->rule_cache[rule_index].regex = ParrotRegex_new_or_null(rule->data.regex);
+            PARROT_FAIL_NULL_FMT(ctx->rule_cache[rule_index].regex, "Regex `%s` failed to compile", rule->data.regex);
             ParrotScope_push(ctx->scope, ParrotRegex_vdelete, ctx->rule_cache[rule_index].regex);
         }
 
@@ -77,7 +79,7 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
     PARROT_FAIL_NULL(ruleset);
     PARROT_FAIL_NULL(str);
 
-    size_t rule_count = 0;
+    size_t rule_count = 1;
     for (const ParrotLexerRule *rule = ruleset; rule->type != ParrotLexerRuleType_END; rule++) {
         rule_count++;
     }
@@ -93,23 +95,27 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
     ctx->ruleset = ruleset;
 
     while (*str) {
-        size_t rule_index = 0;
-
         const char *match = str;
-        size_t match_size = 0;
 
-        for (;;) {
-            match_size = lexer_rule_match_count_or_zero(ctx, rule_index, str);
-            if (match_size > 0) {
-                str += match_size;
-                break;
+        size_t best_match_rule_index = 0;
+        size_t best_match_size = 0;
+
+        for (size_t i = 0;; i++) {
+            size_t match_size = lexer_rule_match_count_or_zero(ctx, i, str);
+            if (match_size > best_match_size) {
+                best_match_size = match_size;
+                best_match_rule_index = i;
             }
 
-            // An END token returns 1
-            rule_index++;
+            // The macros force you to pass a token into `END`
+            if (ruleset[i].type == ParrotLexerRuleType_END) {
+                break;
+            }
         }
 
-        const ParrotLexerRule *rule = &ruleset[rule_index];
+        str += best_match_size;
+
+        const ParrotLexerRule *rule = &ruleset[best_match_rule_index];
 
         if (rule->token < 0) {
             continue;
@@ -119,7 +125,7 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
                          (ParrotLexerToken){
                              .token = rule->token,
                              .position = match,
-                             .size = match_size,
+                             .size = best_match_size,
                          });
     }
 
