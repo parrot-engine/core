@@ -48,4 +48,14 @@ char *Parrot_strdup_malloc(const char *str) {
     return dup;
 }
 
+char *Parrot_strndup_malloc(const char *str, size_t len) {
+    PARROT_FAIL_NULL(str);
+
+    char *dup = calloc(len + 1, sizeof(char));
+    PARROT_RET_COND_V(!dup, NULL);
+
+    strncpy(dup, str, len);
+    return dup;
+}
+
 ParrotCrashHandlerFunc Parrot_crash_handler = Parrot_crash_handler_impl;

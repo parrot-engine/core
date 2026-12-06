@@ -84,5 +84,6 @@ extern ParrotCrashHandlerFunc Parrot_crash_handler;
 PARROT_API char *Parrot_vsprintf_malloc(const char *fmt, va_list ap);
 PARROT_API char *Parrot_sprintf_malloc(const char *fmt, ...);
 PARROT_API char *Parrot_strdup_malloc(const char *str);
+PARROT_API char *Parrot_strndup_malloc(const char *str, size_t len);
 
 #endif // PARROT_CORE_UTIL_H_
