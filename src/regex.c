@@ -236,8 +236,7 @@ static bool match_range(char c, const char *str) {
 }
 
 static bool match_dot(char c) {
-    (void)c;
-    return true;
+    return c != '\n';
 }
 
 static bool match_metachar(char c, const char *str) {

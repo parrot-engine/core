@@ -48,30 +48,49 @@ typedef struct {
     LexerContextRuleCacheEntry rule_cache[];
 } LexerContext;
 
-static size_t lexer_rule_match_count_or_zero(LexerContext *ctx, size_t rule_index, const char *str) {
-    const ParrotLexerRule *rule = &ctx->ruleset[rule_index];
+static size_t lexer_find_best_match(LexerContext *ctx, size_t *out_size, const char *str) {
+    *out_size = 0;
+    size_t best_match = 0;
 
-    switch (rule->type) {
-    case ParrotLexerRuleType_END:
-        return 1; // Unknown tokens consume one character
-    case ParrotLexerRuleType_REGEX: {
-        if (!ctx->rule_cache[rule_index].regex) {
-            ctx->rule_cache[rule_index].regex = ParrotRegex_new_or_null(rule->data.regex);
-            PARROT_FAIL_NULL_FMT(ctx->rule_cache[rule_index].regex, "Regex `%s` failed to compile", rule->data.regex);
-            ParrotScope_push(ctx->scope, ParrotRegex_vdelete, ctx->rule_cache[rule_index].regex);
+    for (size_t i = 0;; i++) {
+        const ParrotLexerRule *rule = &ctx->ruleset[i];
+        switch (rule->type) {
+        case ParrotLexerRuleType_REGEX: {
+            if (!ctx->rule_cache[i].regex) {
+                ctx->rule_cache[i].regex = ParrotRegex_new_or_null(rule->data.regex);
+                PARROT_FAIL_NULL_FMT(ctx->rule_cache[i].regex, "Regex `%s` failed to compile", rule->data.regex);
+                ParrotScope_push(ctx->scope, ParrotRegex_vdelete, ctx->rule_cache[i].regex);
+            }
+
+            size_t match_size = 0;
+            if (ParrotRegex_match(ctx->rule_cache[i].regex, str, &match_size) && match_size > *out_size) {
+                *out_size = match_size;
+                best_match = i;
+            }
+        } break;
+        case ParrotLexerRuleType_REGEX_OBJECT: {
+            size_t match_size = 0;
+            if (ParrotRegex_match(rule->data.regex_object, str, &match_size) && match_size > *out_size) {
+                *out_size = match_size;
+                best_match = i;
+            }
+        } break;
+        case ParrotLexerRuleType_FUNC: {
+            size_t match_size = rule->data.func.match_count_or_zero(rule->data.func.ctx, str);
+            if (match_size > *out_size) {
+                *out_size = match_size;
+                best_match = i;
+            }
+        } break;
+        case ParrotLexerRuleType_END: {
+            if (*out_size <= 0) {
+                *out_size = 1;
+                best_match = i;
+            }
+            return best_match;
         }
-
-        size_t match_size = 0;
-        return ParrotRegex_match(ctx->rule_cache[rule_index].regex, str, &match_size) ? match_size : 0;
+        }
     }
-    case ParrotLexerRuleType_REGEX_OBJECT: {
-        size_t match_size = 0;
-        return ParrotRegex_match(rule->data.regex_object, str, &match_size) ? match_size : 0;
-    }
-    case ParrotLexerRuleType_FUNC:
-        return rule->data.func.match_count_or_zero(rule->data.func.ctx, str);
-    }
-    return 0;
 }
 
 void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const char *str) {
@@ -97,25 +116,12 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
     while (*str) {
         const char *match = str;
 
-        size_t best_match_rule_index = 0;
-        size_t best_match_size = 0;
+        size_t match_size = 0;
+        size_t match_index = lexer_find_best_match(ctx, &match_size, str);
 
-        for (size_t i = 0;; i++) {
-            size_t match_size = lexer_rule_match_count_or_zero(ctx, i, str);
-            if (match_size > best_match_size) {
-                best_match_size = match_size;
-                best_match_rule_index = i;
-            }
+        str += match_size;
 
-            // The macros force you to pass a token into `END`
-            if (ruleset[i].type == ParrotLexerRuleType_END) {
-                break;
-            }
-        }
-
-        str += best_match_size;
-
-        const ParrotLexerRule *rule = &ruleset[best_match_rule_index];
+        const ParrotLexerRule *rule = &ruleset[match_index];
 
         if (rule->token < 0) {
             continue;
@@ -125,7 +131,7 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
                          (ParrotLexerToken){
                              .token = rule->token,
                              .position = match,
-                             .size = best_match_size,
+                             .size = match_size,
                          });
     }
 
