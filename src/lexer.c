@@ -53,7 +53,7 @@ static size_t lexer_rule_match_count_or_zero(LexerContext *ctx, size_t rule_inde
 
     switch (rule->type) {
     case ParrotLexerRuleType_END:
-        return 1;
+        return 1; // Unknown tokens consume one character
     case ParrotLexerRuleType_REGEX: {
         if (!ctx->rule_cache[rule_index].regex) {
             ctx->rule_cache[rule_index].regex = ParrotRegex_new_or_null(rule->data.regex);

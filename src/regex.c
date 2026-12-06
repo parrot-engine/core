@@ -44,8 +44,8 @@ struct ParrotRegexToken {
 struct ParrotRegex {
     ParrotScope *scope;
 
-    ParrotRegexToken *arr_expr;
     char **arr_class_buf;
+    ParrotRegexToken *arr_expr;
 };
 
 static const char *next_token(ParrotScope *scope, const char *pattern, ParrotRegexToken *out) {
@@ -193,8 +193,8 @@ ParrotRegex *ParrotRegex_new_or_null(const char *pattern) {
     self->scope = ParrotScope_new(NULL);
     ParrotScope_push_free(self->scope, self);
 
-    ParrotScope_push_arrfree(self->scope, self->arr_expr);
     ParrotScope_push_arrfree(self->scope, self->arr_class_buf);
+    ParrotScope_push_arrfree(self->scope, self->arr_expr);
 
     while (*pattern) {
         ParrotRegexToken token = {0};
@@ -223,7 +223,7 @@ void ParrotRegex_delete(ParrotRegex *self) {
 }
 
 void ParrotRegex_vdelete(void *self) {
-    ParrotScope_delete(self);
+    ParrotRegex_delete(self);
 }
 
 static bool match_alphanum(char c) {
