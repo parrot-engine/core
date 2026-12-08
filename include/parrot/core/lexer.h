@@ -89,8 +89,13 @@ PARROT_API ParrotLexer *ParrotLexer_new(int eof_token);
 PARROT_API void ParrotLexer_delete(ParrotLexer *self);
 PARROT_API void ParrotLexer_vdelete(void *self);
 
-PARROT_API void ParrotLexer_lex(
-    ParrotLexer *self, /* First rule wins */ const ParrotLexerRule *ruleset, const char *str, int line, int column);
+#define ParrotLexer_lex(self, ruleset, str) ParrotLexer_lex_ex(self, ruleset, str, 1, 1, 0)
+PARROT_API void ParrotLexer_lex_ex(ParrotLexer *self,
+                                   /* First rule wins */ const ParrotLexerRule *ruleset,
+                                   const char *str,
+                                   int line,
+                                   int column,
+                                   int base_column);
 
 PARROT_API void ParrotLexer_push(ParrotLexer *self, ParrotLexerToken token);
 PARROT_API void ParrotLexer_insert(ParrotLexer *self, size_t position, ParrotLexerToken token);

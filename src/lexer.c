@@ -93,7 +93,8 @@ static size_t lexer_find_best_match(LexerContext *ctx, size_t *out_size, const c
     }
 }
 
-void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const char *str, int line, int column) {
+void ParrotLexer_lex_ex(
+    ParrotLexer *self, const ParrotLexerRule *ruleset, const char *str, int line, int column, int base_column) {
     PARROT_FAIL_NULL(self);
     PARROT_FAIL_NULL(ruleset);
     PARROT_FAIL_NULL(str);
@@ -150,7 +151,7 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
                              .size = match_size,
 
                              .line = token_line,
-                             .column = token_column,
+                             .column = token_column + base_column,
                          });
     }
 
