@@ -124,17 +124,12 @@ void ParrotLexer_lex_ex(
         int token_column = column;
 
         for (size_t i = 0; i < match_size; i++) {
-            if (*str == '\n') {
+            if (*str++ == '\n') {
                 line++;
                 column = 1;
             } else {
-                if (*str == '\t') {
-                    column += 4;
-                } else {
-                    column++;
-                }
+                column++;
             }
-            str++;
         }
 
         const ParrotLexerRule *rule = &ruleset[match_index];
