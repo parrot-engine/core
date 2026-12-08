@@ -93,7 +93,7 @@ static size_t lexer_find_best_match(LexerContext *ctx, size_t *out_size, const c
     }
 }
 
-void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const char *str) {
+void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const char *str, int line, int column) {
     PARROT_FAIL_NULL(self);
     PARROT_FAIL_NULL(ruleset);
     PARROT_FAIL_NULL(str);
@@ -119,7 +119,17 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
         size_t match_size = 0;
         size_t match_index = lexer_find_best_match(ctx, &match_size, str);
 
-        str += match_size;
+        int token_line = line;
+        int token_column = column;
+
+        for (size_t i = 0; i < match_size; i++) {
+            if (*str++ == '\n') {
+                line++;
+                column = 1;
+            } else {
+                column++;
+            }
+        }
 
         const ParrotLexerRule *rule = &ruleset[match_index];
 
@@ -130,8 +140,12 @@ void ParrotLexer_lex(ParrotLexer *self, const ParrotLexerRule *ruleset, const ch
         ParrotLexer_push(self,
                          (ParrotLexerToken){
                              .token = rule->token,
+
                              .position = match,
                              .size = match_size,
+
+                             .line = token_line,
+                             .column = token_column,
                          });
     }
 
