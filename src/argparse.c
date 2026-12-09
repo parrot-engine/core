@@ -17,9 +17,6 @@ ParrotArgParseResult *Parrot_parse_args(ParrotScope *scope,
 
     ParrotScope_push_arrfree(scope, result->arr_other_args);
 
-    for (const ParrotArgParseOption *option = options; option->type != ParrotArgParseOptionType_END; option++) {
-    }
-
     bool ended = false;
 
     const char *end_argument = "--";
@@ -38,12 +35,43 @@ ParrotArgParseResult *Parrot_parse_args(ParrotScope *scope,
 
         if (!ended && strncmp(arg, long_prefix, strlen(long_prefix)) == 0) {
             arg += strlen(long_prefix);
-        } else if (!ended && strncmp(arg, short_prefix, strlen(short_prefix)) == 0) {
+        } else if (!ended && strncmp(arg, short_prefix, strlen(short_prefix)) == 0 && strcmp(arg, "-") != 0) {
             arg += strlen(short_prefix);
-        } else if (flags & ParrotArgParseFlags_ALLOW_OTHER) {
-            ParrotArray_push(result->arr_other_args, arg);
-            argv++;
-            continue;
+        } else {
+            if (!ended) {
+                for (const ParrotArgParseOption *option = options; option->type != ParrotArgParseOptionType_END;
+                     option++) {
+                    if (option->type != ParrotArgParseOptionType_SUBCOMMAND) {
+                        continue;
+                    }
+
+                    if (strcmp(arg, option->unique.subcommand.subcommand) != 0) {
+                        continue;
+                    }
+
+                    ParrotArgParseResult *sub_result = Parrot_parse_args(
+                        scope, option->unique.subcommand.flags, option->unique.subcommand.options, ++argv);
+
+                    if (sub_result->error_or_null) {
+                        result->error_or_null = sub_result->error_or_null;
+                    }
+
+                    if (option->unique.subcommand.callback_or_null) {
+                        option->unique.subcommand.callback_or_null(option->unique.subcommand.ctx, sub_result);
+                    }
+
+                    return result;
+                }
+            }
+
+            if (flags & ParrotArgParseFlags_ALLOW_OTHER) {
+                ParrotArray_push(result->arr_other_args, arg);
+                argv++;
+                continue;
+            } else {
+                result->error_or_null = Parrot_sprintf_malloc("Unknown argument '%s'", original_arg);
+                goto end;
+            }
         }
 
         ParrotArgParseContext ctx = {0};
@@ -53,14 +81,14 @@ ParrotArgParseResult *Parrot_parse_args(ParrotScope *scope,
         const ParrotArgParseOption *option;
         for (option = options; option->type != ParrotArgParseOptionType_END; option++) {
             if (option->type != ParrotArgParseOptionType_OPTION) {
-                break;
+                continue;
             }
 
             for (size_t i = 0; option->unique.option.names[i]; i++) {
                 const char *name = option->unique.option.names[i];
                 ctx.match_name = name;
 
-                if (strlen(name) <= 1) {
+                if (strlen(name) <= 1 && strlen(arg) <= 1) {
                     if (strncmp(arg, name, strlen(name)) == 0) {
                         goto find_option_finish;
                     }
@@ -72,7 +100,7 @@ ParrotArgParseResult *Parrot_parse_args(ParrotScope *scope,
             }
         }
 
-        result->error_or_null = Parrot_sprintf_malloc("Unknown argument '%s'", arg);
+        result->error_or_null = Parrot_sprintf_malloc("Unknown argument '%s'", original_arg);
         goto end;
 
     find_option_finish: {}

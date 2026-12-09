@@ -4,12 +4,6 @@
 #include "parrot/core/scope.h"
 #include "parrot/core/util.h"
 
-typedef enum {
-    ParrotArgParseOptionType_END = 0,
-
-    ParrotArgParseOptionType_OPTION,
-} ParrotArgParseOptionType;
-
 typedef struct {
     char *error_or_null;
 
@@ -23,12 +17,33 @@ typedef enum {
     ParrotArgParseOptionFlags_MULTI = 1 << 1,
 } ParrotArgParseOptionFlags;
 
+typedef enum {
+    ParrotArgParseOptionType_END = 0,
+
+    ParrotArgParseOptionType_SUBCOMMAND,
+    ParrotArgParseOptionType_OPTION,
+} ParrotArgParseOptionType;
+
+typedef enum {
+    ParrotArgParseFlags_NONE = 0,
+
+    ParrotArgParseFlags_ALLOW_OTHER = 1 << 0,
+} ParrotArgParseFlags;
+
 typedef struct ParrotArgParseContext ParrotArgParseContext;
 
-typedef struct {
+typedef struct ParrotArgParseOption {
     ParrotArgParseOptionType type;
     union {
-        const char *subcommand;
+        struct {
+            const char *subcommand;
+
+            void (*callback_or_null)(void *ctx, ParrotArgParseResult *result);
+            void *ctx;
+
+            const struct ParrotArgParseOption *options;
+            ParrotArgParseFlags flags;
+        } subcommand;
         struct {
             ParrotArgParseOptionFlags flags;
             /// NULL-terminated, single character is considered short
@@ -52,15 +67,27 @@ struct ParrotArgParseContext {
     const ParrotArgParseOption *match;
 };
 
-typedef enum {
-    ParrotArgParseFlags_NONE = 0,
-
-    ParrotArgParseFlags_ALLOW_OTHER = 1 << 0,
-} ParrotArgParseFlags;
-
 #define PARROT_ARGPARSE_END()                                                                                           \
     {                                                                                                                   \
         .type = ParrotArgParseOptionType_END,                                                                           \
+    }
+
+#define PARROT_ARGPARSE_SUBCOMMAND(p_subcommand, p_callback_or_null, p_ctx, p_options, p_flags)                         \
+    {                                                                                                                   \
+        .type = ParrotArgParseOptionType_SUBCOMMAND,                                                                    \
+        .unique =                                                                                                       \
+            {                                                                                                           \
+                .subcommand =                                                                                           \
+                    {                                                                                                   \
+                        .subcommand = p_subcommand,                                                                     \
+                                                                                                                        \
+                        .callback_or_null = p_callback_or_null,                                                         \
+                        .ctx = p_ctx,                                                                                   \
+                                                                                                                        \
+                        .options = p_options,                                                                           \
+                        .flags = p_flags,                                                                               \
+                    },                                                                                                  \
+            },                                                                                                          \
     }
 
 #define PARROT_ARGPARSE_OPTION(p_flags, p_func, p_ctx, ...)                                                             \
