@@ -50,45 +50,52 @@ typedef struct {
 
 static size_t lexer_find_best_match(LexerContext *ctx, size_t *out_size, const char *str) {
     *out_size = 0;
+
     size_t best_match = 0;
+    uint64_t best_match_priority = 0;
 
     for (size_t i = 0;; i++) {
         const ParrotLexerRule *rule = &ctx->ruleset[i];
-        switch (rule->type) {
-        case ParrotLexerRuleType_REGEX: {
-            if (!ctx->rule_cache[i].regex) {
-                ctx->rule_cache[i].regex = ParrotRegex_new_or_null(rule->data.regex);
-                PARROT_FAIL_NULL_FMT(ctx->rule_cache[i].regex, "Regex `%s` failed to compile", rule->data.regex);
-                ParrotScope_push(ctx->scope, ParrotRegex_vdelete, ctx->rule_cache[i].regex);
-            }
+        size_t match_size = 0;
 
-            size_t match_size = 0;
-            if (ParrotRegex_match(ctx->rule_cache[i].regex, str, &match_size) && match_size > *out_size) {
-                *out_size = match_size;
-                best_match = i;
+        if (rule->priority >= best_match_priority) {
+            switch (rule->type) {
+            case ParrotLexerRuleType_REGEX: {
+                if (!ctx->rule_cache[i].regex) {
+                    ctx->rule_cache[i].regex = ParrotRegex_new_or_null(rule->data.regex);
+                    PARROT_FAIL_NULL_FMT(ctx->rule_cache[i].regex, "Regex `%s` failed to compile", rule->data.regex);
+                    ParrotScope_push(ctx->scope, ParrotRegex_vdelete, ctx->rule_cache[i].regex);
+                }
+
+                ParrotRegex_match(ctx->rule_cache[i].regex, str, &match_size);
+            } break;
+            case ParrotLexerRuleType_REGEX_OBJECT: {
+                ParrotRegex_match(rule->data.regex_object, str, &match_size);
+            } break;
+            case ParrotLexerRuleType_FUNC: {
+                match_size = rule->data.func.match_count_or_zero(rule->data.func.ctx, str);
+            } break;
+            case ParrotLexerRuleType_END:
+                break;
             }
-        } break;
-        case ParrotLexerRuleType_REGEX_OBJECT: {
-            size_t match_size = 0;
-            if (ParrotRegex_match(rule->data.regex_object, str, &match_size) && match_size > *out_size) {
-                *out_size = match_size;
-                best_match = i;
-            }
-        } break;
-        case ParrotLexerRuleType_FUNC: {
-            size_t match_size = rule->data.func.match_count_or_zero(rule->data.func.ctx, str);
-            if (match_size > *out_size) {
-                *out_size = match_size;
-                best_match = i;
-            }
-        } break;
-        case ParrotLexerRuleType_END: {
+        }
+
+        if (rule->type == ParrotLexerRuleType_END) {
             if (*out_size <= 0) {
                 *out_size = 1;
+
                 best_match = i;
             }
             return best_match;
         }
+
+        if (match_size > 0) {
+            if (match_size > *out_size || rule->priority > best_match_priority) {
+                *out_size = match_size;
+
+                best_match = i;
+                best_match_priority = rule->priority;
+            }
         }
     }
 }

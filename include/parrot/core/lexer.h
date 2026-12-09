@@ -19,6 +19,8 @@ typedef struct {
 
     /// <0 = do not push anything
     int token;
+    /// Higher = more priority
+    uint64_t priority;
 
     union {
         const char *regex;
@@ -37,30 +39,33 @@ typedef struct {
         .token = p_other_token,                                                                                         \
     }
 
-#define PARROT_LEXER_RULE_REGEX_TOKEN(p_token, p_regex)                                                                 \
+#define PARROT_LEXER_RULE_REGEX_TOKEN(p_priority, p_token, p_regex)                                                     \
     {                                                                                                                   \
         .type = ParrotLexerRuleType_REGEX,                                                                              \
         .token = p_token,                                                                                               \
+        .priority = p_priority,                                                                                         \
         .data =                                                                                                         \
             {                                                                                                           \
                 .regex = p_regex,                                                                                       \
             },                                                                                                          \
     }
 
-#define PARROT_LEXER_RULE_REGEX_OBJECT_TOKEN(p_token, p_regex)                                                          \
+#define PARROT_LEXER_RULE_REGEX_OBJECT_TOKEN(p_priority, p_token, p_regex)                                              \
     {                                                                                                                   \
         .type = ParrotLexerRuleType_REGEX_OBJECT,                                                                       \
         .token = p_token,                                                                                               \
+        .priority = p_priority,                                                                                         \
         .data =                                                                                                         \
             {                                                                                                           \
                 .regex_object = p_regex,                                                                                \
             },                                                                                                          \
     }
 
-#define PARROT_LEXER_RULE_FUNC_TOKEN(p_token, p_match_count_or_zero, p_ctx)                                             \
+#define PARROT_LEXER_RULE_FUNC_TOKEN(p_priority, p_token, p_match_count_or_zero, p_ctx)                                 \
     {                                                                                                                   \
         .type = ParrotLexerRuleType_FUNC,                                                                               \
         .token = p_token,                                                                                               \
+        .priority = p_priority,                                                                                         \
         .data =                                                                                                         \
             {                                                                                                           \
                 .func =                                                                                                 \
