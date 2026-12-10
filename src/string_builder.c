@@ -1,6 +1,7 @@
 #include "parrot/core/string_builder.h"
 #include "parrot/core/array.h"
 #include "parrot/core/scope.h"
+#include "parrot/core/util.h"
 #include <stdio.h>
 
 struct ParrotStringBuilder {
@@ -28,6 +29,12 @@ void ParrotStringBuilder_delete(ParrotStringBuilder *self) {
 
 void ParrotStringBuilder_vdelete(void *self) {
     ParrotStringBuilder_delete(self);
+}
+
+size_t ParrotStringBuilder_len(ParrotStringBuilder *self) {
+    PARROT_FAIL_NULL(self);
+
+    return ParrotArray_size(self->arr_str);
 }
 
 char *ParrotStringBuilder_build_malloc(ParrotStringBuilder *self) {
@@ -64,6 +71,9 @@ void ParrotStringBuilder_vprintf(ParrotStringBuilder *self, const char *fmt, va_
     va_copy(test_ap, ap);
     int size = vsnprintf(&test, 1, fmt, test_ap);
 
-    ParrotArray_alloc(self->arr_str, size);
-    vsprintf(&self->arr_str[ParrotArray_size(self->arr_str) - size], fmt, ap);
+    size_t index = ParrotArray_size(self->arr_str);
+    ParrotArray_alloc(self->arr_str, size + 1);
+
+    vsprintf(&self->arr_str[index], fmt, ap);
+    ParrotArray_del(self->arr_str, ParrotArray_size(self->arr_str) - 1);
 }

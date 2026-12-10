@@ -9,6 +9,7 @@ PARROT_API ParrotStringBuilder *ParrotStringBuilder_new(void);
 PARROT_API void ParrotStringBuilder_delete(ParrotStringBuilder *self);
 PARROT_API void ParrotStringBuilder_vdelete(void *self);
 
+PARROT_API size_t ParrotStringBuilder_len(ParrotStringBuilder *self);
 PARROT_API char *ParrotStringBuilder_build_malloc(ParrotStringBuilder *self);
 
 PARROT_API void ParrotStringBuilder_append(ParrotStringBuilder *self, const char *other);

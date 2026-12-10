@@ -81,7 +81,7 @@ void *ParrotArray_reservex(void *arr, size_t new) {
     size_t remaining_capacity = self->capacity - self->size;
     PARROT_RET_COND_V(new <= remaining_capacity, arr);
 
-    self->capacity = PARROT_MAX(self->capacity + self->capacity / 2, new);
+    self->capacity = PARROT_MAX(self->capacity + self->capacity / 2, self->capacity + new);
     self = realloc(self, PARROT_META_SIZE(sizeof(ArrayMeta), self->capacity * self->element_size));
 
     return PARROT_META_USER(sizeof(ArrayMeta), self);

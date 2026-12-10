@@ -2,124 +2,73 @@
 #define PARROT_CORE_INCLUDE_PARROT_CORE_ARGPARSE_H_
 
 #include "parrot/core/scope.h"
+#include "parrot/core/string_builder.h"
 #include "parrot/core/util.h"
+#include <stdbool.h>
 
-typedef struct {
-    char *error_or_null;
-
-    const char **arr_other_args;
-} ParrotArgParseResult;
+typedef struct ParrotArgContext ParrotArgContext;
 
 typedef enum {
-    ParrotArgParseOptionFlags_NONE = 0,
+    ParrotArgType_END = 0,
 
-    ParrotArgParseOptionFlags_REQUIRED = 1 << 0,
-    ParrotArgParseOptionFlags_MULTI = 1 << 1,
-} ParrotArgParseOptionFlags;
+    ParrotArgType_USAGE,
+    ParrotArgType_GROUP,
+
+    ParrotArgType_FLAG = 0x100,
+    ParrotArgType_NFLAG,
+    ParrotArgType_COUNT,
+    ParrotArgType_INTEGER,
+    ParrotArgType_STRING,
+    ParrotArgType_MULTI_STRING,
+} ParrotArgType;
 
 typedef enum {
-    ParrotArgParseOptionType_END = 0,
+    ParrotArgFlags_NONE = 0,
+} ParrotArgFlags;
 
-    ParrotArgParseOptionType_SUBCOMMAND,
-    ParrotArgParseOptionType_OPTION,
-} ParrotArgParseOptionType;
+/// Will make positional if long and short is zero
+typedef struct ParrotArg {
+    ParrotArgType type;
+    ParrotArgFlags flags;
 
-typedef enum {
-    ParrotArgParseFlags_NONE = 0,
+    char short_name_or_zero;
+    const char *long_name_or_null;
 
-    ParrotArgParseFlags_ALLOW_OTHER = 1 << 0,
-} ParrotArgParseFlags;
+    void *value_or_null;
 
-typedef struct ParrotArgParseContext ParrotArgParseContext;
+    const char *help;
+    /// Optional if no parameter
+    const char *help_param;
 
-typedef struct ParrotArgParseOption {
-    ParrotArgParseOptionType type;
-    union {
-        struct {
-            const char *subcommand;
+    void (*callback)(const struct ParrotArg *arg, ParrotArgContext *ctx);
+    void *callback_ctx;
+} ParrotArg;
 
-            void (*callback_or_null)(void *ctx, ParrotArgParseResult *result);
-            void *ctx;
-
-            const struct ParrotArgParseOption *options;
-            ParrotArgParseFlags flags;
-        } subcommand;
-        struct {
-            ParrotArgParseOptionFlags flags;
-            /// NULL-terminated, single character is considered short
-            const char **names;
-
-            void (*func)(ParrotArgParseContext *ctx);
-            void *ctx;
-        } option;
-    } unique;
-} ParrotArgParseOption;
-
-struct ParrotArgParseContext {
-    ParrotScope *scope;
-    void *ctx;
-
-    char *error_malloc_or_null;
-
+struct ParrotArgContext {
     const char **arg;
+    ParrotScope *scope;
 
-    const char *match_name;
-    const ParrotArgParseOption *match;
+    /// Argument pointing to what was parsed
+    const char **pre_arg;
+
+    bool ignore_flags;
+
+    char *error_or_null;
 };
 
-#define PARROT_ARGPARSE_END()                                                                                           \
-    {                                                                                                                   \
-        .type = ParrotArgParseOptionType_END,                                                                           \
-    }
+#define PARROT_ARG_END() {ParrotArgType_END, 0, '\0', NULL, NULL, NULL, NULL, NULL, NULL}
 
-#define PARROT_ARGPARSE_SUBCOMMAND(p_subcommand, p_callback_or_null, p_ctx, p_options, p_flags)                         \
-    {                                                                                                                   \
-        .type = ParrotArgParseOptionType_SUBCOMMAND,                                                                    \
-        .unique =                                                                                                       \
-            {                                                                                                           \
-                .subcommand =                                                                                           \
-                    {                                                                                                   \
-                        .subcommand = p_subcommand,                                                                     \
-                                                                                                                        \
-                        .callback_or_null = p_callback_or_null,                                                         \
-                        .ctx = p_ctx,                                                                                   \
-                                                                                                                        \
-                        .options = p_options,                                                                           \
-                        .flags = p_flags,                                                                               \
-                    },                                                                                                  \
-            },                                                                                                          \
-    }
+#define PARROT_ARG_USAGE(usage) {ParrotArgType_USAGE, 0, '\0', NULL, NULL, usage, NULL, NULL, NULL}
+#define PARROT_ARG_GROUP(name) {ParrotArgType_GROUP, 0, '\0', NULL, NULL, name, NULL, NULL, NULL}
 
-#define PARROT_ARGPARSE_OPTION(p_flags, p_func, p_ctx, ...)                                                             \
-    {                                                                                                                   \
-        .type = ParrotArgParseOptionType_OPTION,                                                                        \
-        .unique =                                                                                                       \
-            {                                                                                                           \
-                .option =                                                                                               \
-                    {                                                                                                   \
-                        .flags = p_flags,                                                                               \
-                        .names = (const char *[]){__VA_ARGS__, NULL},                                                   \
-                                                                                                                        \
-                        .func = p_func,                                                                                 \
-                        .ctx = p_ctx,                                                                                   \
-                    },                                                                                                  \
-            },                                                                                                          \
-    }
+#define PARROT_ARG_FLAG(...) {ParrotArgType_FLAG, __VA_ARGS__}
+#define PARROT_ARG_NFLAG(...) {ParrotArgType_NFLAG, __VA_ARGS__}
+#define PARROT_ARG_COUNT(...) {ParrotArgType_COUNT, __VA_ARGS__}
+#define PARROT_ARG_INTEGER(...) {ParrotArgType_INTEGER, __VA_ARGS__}
+#define PARROT_ARG_STRING(...) {ParrotArgType_STRING, __VA_ARGS__}
+#define PARROT_ARG_MULTI_STRING(...) {ParrotArgType_MULTI_STRING, __VA_ARGS__}
 
-#define PARROT_ARGPARSE_STRING(flags, string, ...)                                                                      \
-    PARROT_ARGPARSE_OPTION(flags, ParrotArgParseOption_string, string, __VA_ARGS__)
-#define PARROT_ARGPARSE_FLAG(flags, flag, ...)                                                                          \
-    PARROT_ARGPARSE_OPTION(flags, ParrotArgParseOption_flag, flag, __VA_ARGS__)
-#define PARROT_ARGPARSE_CLEAR_FLAG(flags, flag, ...)                                                                    \
-    PARROT_ARGPARSE_OPTION(flags, ParrotArgParseOption_clear_flag, flag, __VA_ARGS__)
-
-PARROT_API void ParrotArgParseOption_string(ParrotArgParseContext *ctx);
-PARROT_API void ParrotArgParseOption_flag(ParrotArgParseContext *ctx);
-PARROT_API void ParrotArgParseOption_clear_flag(ParrotArgParseContext *ctx);
-
-PARROT_API ParrotArgParseResult *Parrot_parse_args(ParrotScope *scope,
-                                                   ParrotArgParseFlags flags,
-                                                   const ParrotArgParseOption *options,
-                                                   const char *argv[]);
+PARROT_API void Parrot_parse_args(ParrotArgContext *ctx, const ParrotArg *options);
+PARROT_API void Parrot_parse_args_help(ParrotStringBuilder *builder, const ParrotArg *options);
 
 #endif // PARROT_CORE_INCLUDE_PARROT_CORE_ARGPARSE_H_
