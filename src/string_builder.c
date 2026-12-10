@@ -41,7 +41,9 @@ char *ParrotStringBuilder_build_malloc(ParrotStringBuilder *self) {
     PARROT_FAIL_NULL(self);
 
     char *ret = calloc(ParrotArray_size(self->arr_str) + 1, sizeof(char));
-    memcpy(ret, self->arr_str, sizeof(char) * ParrotArray_size(self->arr_str));
+    if (self->arr_str) {
+        memcpy(ret, self->arr_str, sizeof(char) * ParrotArray_size(self->arr_str));
+    }
 
     return ret;
 }
