@@ -392,19 +392,15 @@ static bool match_question(ParrotRegexToken token, ParrotRegexToken *pattern, co
         return true;
     }
 
-    if (match_pattern(pattern, text, out_size)) {
+    ptrdiff_t step = match_atom(token, text);
+    if (step > 0 && match_pattern(pattern, text + step, out_size)) {
+        *out_size += step;
         return true;
     }
-
     *out_size = prelen;
 
-    ptrdiff_t step = match_atom(token, text);
-
-    if (step > 0) {
-        if (match_pattern(pattern, text + step, out_size)) {
-            *out_size += step;
-            return true;
-        }
+    if (match_pattern(pattern, text, out_size)) {
+        return true;
     }
 
     *out_size = prelen;
