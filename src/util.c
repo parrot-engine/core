@@ -1,6 +1,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
+#include "parrot/core/string_builder.h"
 #include "parrot/core/util.h"
 
 static void Parrot_crash_handler_impl(const char *fmt, ...) {
@@ -10,6 +11,52 @@ static void Parrot_crash_handler_impl(const char *fmt, ...) {
     va_end(args);
 
     abort();
+}
+
+char *Parrot_escape_string_malloc(const char *str, size_t len, bool single) {
+    PARROT_FAIL_NULL(str);
+
+    ParrotStringBuilder *builder = ParrotStringBuilder_new();
+
+    const char *allowed_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012"
+                                "3456789!#%&()*+,-./:;<=>?[]^_{|}~ ";
+
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = str[i];
+        switch (*str) {
+        case '\n':
+            ParrotStringBuilder_append(builder, "\\n");
+            break;
+        case '\r':
+            ParrotStringBuilder_append(builder, "\\r");
+            break;
+        case '\t':
+            ParrotStringBuilder_append(builder, "\\t");
+            break;
+        case '\\':
+        case '"':
+            ParrotStringBuilder_append(builder, !single ? "\\\"" : "\"");
+            break;
+        case '\'':
+            ParrotStringBuilder_append(builder, single ? "\\'" : "'");
+            break;
+        default: {
+            for (size_t i = 0; allowed_chars[i]; i++) {
+                if (allowed_chars[i] == c) {
+                    ParrotStringBuilder_printf(builder, "%c", c);
+                    goto next_char;
+                }
+            }
+
+            ParrotStringBuilder_printf(builder, "\\x%02X", c);
+        } break;
+        }
+    next_char: {}
+    }
+
+    char *ret = ParrotStringBuilder_build_malloc(builder);
+    ParrotStringBuilder_delete(builder);
+    return ret;
 }
 
 char *Parrot_vsprintf_malloc(const char *fmt, va_list ap) {
