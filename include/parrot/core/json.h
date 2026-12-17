@@ -51,6 +51,10 @@ struct ParrotJSONObjectField {
     ParrotJSON value;
 };
 
+/// Unwrap all pointers to JSON
+PARROT_API ParrotJSON *ParrotJSON_unwrap(ParrotJSON *self);
+PARROT_API ParrotJSON ParrotJSON_wrap(ParrotJSON *self);
+
 PARROT_API void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder);
 
 typedef struct {

@@ -6,6 +6,20 @@
 #include "parrot/core/util.h"
 #include <limits.h>
 
+ParrotJSON *ParrotJSON_unwrap(ParrotJSON *self) {
+    while (self->type == ParrotJSONType_PTR) {
+        self = self->unique.ptr;
+    }
+    return self;
+}
+
+ParrotJSON ParrotJSON_wrap(ParrotJSON *self) {
+    return (ParrotJSON){
+        .type = ParrotJSONType_PTR,
+        .unique.ptr = self,
+    };
+}
+
 void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder) {
     switch (self->type) {
     case ParrotJSONType_NULL:
