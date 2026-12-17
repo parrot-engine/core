@@ -36,13 +36,8 @@ typedef struct ParrotJSON {
         uint64_t uint;
         double double_;
         bool bool_;
-        struct {
-            size_t len;
-            /// NULL =  empty
-            struct ParrotJSON *data;
-        } array;
-        /// NULL-name terminated which in C99 is represented as `{0}`
-        ParrotJSONObjectField *object;
+        struct ParrotJSON *arr_array;
+        ParrotJSONObjectField *arr_object;
     } unique;
 } ParrotJSON;
 
@@ -57,17 +52,23 @@ PARROT_API ParrotJSON ParrotJSON_wrap(ParrotJSON *self);
 
 PARROT_API void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder);
 
-typedef struct {
-    const void *data;
-    uint64_t id;
-} ParrotJSONSerialized;
+typedef enum {
+    /// Crashes in the case of cycles
+    ParrotJSONSerializeDuplicateMode_DUPLICATE = 0,
 
-PARROT_API bool ParrotJSON_serialize(ParrotJSON *out,
-                                     ParrotScope *scope,
-                                     ParrotReflect *reflect,
-                                     const char *typename,
-                                     const void *data,
-                                     size_t count,
-                                     ParrotJSONSerialized **p_arr_serialized_or_null);
+    ParrotJSONSerializeDuplicateMode_PARROT,
+    /// Slightly harder to compute but can be used with `System.Text.Json` and `Newtonsoft.Json`
+    ParrotJSONSerializeDuplicateMode_NET,
+} ParrotJSONSerializeDuplicateMode;
+
+typedef struct {
+    ParrotScope *scope;
+    ParrotReflect *reflect;
+
+    ParrotJSONSerializeDuplicateMode duplicate_mode;
+} ParrotJSONSerializeOptions;
+
+PARROT_API bool ParrotJSON_serialize(
+    ParrotJSON *out, const char *typename, const void *data, size_t count, const ParrotJSONSerializeOptions *options);
 
 #endif // PARROT_CORE_INCLUDE_PARROT_CORE_JSON_H_
