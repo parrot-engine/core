@@ -141,6 +141,17 @@ bool ParrotJSON_serialize(ParrotJSON *json,
         goto end;
     }
 
+    while (typename_ptr_level > 0) {
+        void **ptr = *(void **)data;
+        if (!(*ptr)) {
+            json->type = ParrotJSONType_NULL;
+            goto end;
+        }
+        data = *ptr;
+
+        typename_ptr_level--;
+    }
+
 #define arr_serialized_or_null (*p_arr_serialized_or_null)
     if (count != 1) {
         json->type = ParrotJSONType_ARRAY;
@@ -178,7 +189,7 @@ bool ParrotJSON_serialize(ParrotJSON *json,
         }                                                                                                               \
     } while (0)
 
-    /*X(uint8_t, false);
+    X(uint8_t, false);
     X(uint16_t, false);
     X(uint32_t, false);
     X(uint64_t, false);
@@ -209,7 +220,7 @@ bool ParrotJSON_serialize(ParrotJSON *json,
     X(signed short, true);
     X(signed int, true);
     X(signed long, true);
-    X(signed long long, true);*/
+    X(signed long long, true);
 
     if (strcmp(parsed_typename, "float") == 0) {
         json->type = ParrotJSONType_DOUBLE;
