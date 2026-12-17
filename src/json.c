@@ -11,6 +11,9 @@ void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder) 
     case ParrotJSONType_NULL:
         ParrotStringBuilder_append(builder, "null");
         break;
+    case ParrotJSONType_PTR:
+        ParrotJSON_to_string(self->unique.ptr, builder);
+        break;
     case ParrotJSONType_STRING: {
         ParrotStringBuilder_append(builder, "\"");
         ParrotStringBuilder_escape(builder, self->unique.string, strlen(self->unique.string), false);

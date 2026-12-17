@@ -10,6 +10,7 @@
 
 typedef enum {
     ParrotJSONType_NULL = 0,
+    ParrotJSONType_PTR,
 
     ParrotJSONType_STRING,
     /// Interpeted as number when to string
@@ -28,6 +29,8 @@ typedef struct ParrotJSONObjectField ParrotJSONObjectField;
 typedef struct ParrotJSON {
     ParrotJSONType type;
     union {
+        struct ParrotJSON *ptr;
+
         const char *string;
         int64_t int_;
         uint64_t uint;
