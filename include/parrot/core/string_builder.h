@@ -16,4 +16,6 @@ PARROT_API void ParrotStringBuilder_append(ParrotStringBuilder *self, const char
 PARROT_API void ParrotStringBuilder_printf(ParrotStringBuilder *self, const char *fmt, ...);
 PARROT_API void ParrotStringBuilder_vprintf(ParrotStringBuilder *self, const char *fmt, va_list ap);
 
+PARROT_API void ParrotStringBuilder_escape(ParrotStringBuilder *self, const char *str, size_t len, bool single);
+
 #endif // PARROT_CORE_INCLUDE_PARROT_CORE_STRING_BUILDER_H_

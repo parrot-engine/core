@@ -79,3 +79,44 @@ void ParrotStringBuilder_vprintf(ParrotStringBuilder *self, const char *fmt, va_
     vsprintf(&self->arr_str[index], fmt, ap);
     ParrotArray_del(self->arr_str, ParrotArray_size(self->arr_str) - 1);
 }
+
+void ParrotStringBuilder_escape(ParrotStringBuilder *self, const char *str, size_t len, bool single) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(str);
+
+    const char *allowed_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012"
+                                "3456789!#%&()*+,-./:;<=>?[]^_{|}~$ ";
+
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = str[i];
+        switch (*str) {
+        case '\n':
+            ParrotStringBuilder_append(self, "\\n");
+            break;
+        case '\r':
+            ParrotStringBuilder_append(self, "\\r");
+            break;
+        case '\t':
+            ParrotStringBuilder_append(self, "\\t");
+            break;
+        case '\\':
+        case '"':
+            ParrotStringBuilder_append(self, !single ? "\\\"" : "\"");
+            break;
+        case '\'':
+            ParrotStringBuilder_append(self, single ? "\\'" : "'");
+            break;
+        default: {
+            for (size_t i = 0; allowed_chars[i]; i++) {
+                if (allowed_chars[i] == c) {
+                    ParrotStringBuilder_printf(self, "%c", c);
+                    goto next_char;
+                }
+            }
+
+            ParrotStringBuilder_printf(self, "\\x%02X", c);
+        } break;
+        }
+    next_char: {}
+    }
+}

@@ -10,7 +10,7 @@ AR=ar
 CFLAGS += -std=c99 -pedantic-errors
 CFLAGS += -Wall -Werror
 CFLAGS += -Iinclude
-CFLAGS += -g
+CFLAGS += -g3
 CFLAGS += $(EXTRA_CFLAGS) $(EXTRA_FLAGS)
 
 SRCS=$(shell find $(SRC_DIR) -type f -name "*.c")
@@ -20,14 +20,10 @@ OUTPUT_STATIC=$(BUILD_DIR)/libparrotcore.a
 TEST=$(BUILD_DIR)/test
 
 .PHONY: all
-all: $(OUTPUT_STATIC)
+all: $(TEST)
 
 $(OUTPUT_STATIC): $(OBJS)
 	$(AR) rcs $@ $(OBJS)
-
-.PHONY: test
-test: $(TEST)
-	exec $(TEST)
 
 $(TEST): $(OUTPUT_STATIC) test.c
 	$(CC) $(CFLAGS) -o $@ $(shell pwd)/test.c $(OUTPUT_STATIC) -lm

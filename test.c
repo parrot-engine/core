@@ -1,15 +1,17 @@
 #include "parrot/core/array.h"
-#include <stdlib.h>
-#include <time.h>
-
 #include "parrot/core/coroutine.h"
+#include "parrot/core/json.h"
 #include "parrot/core/math.h"
+#include "parrot/core/module.h"
 #include "parrot/core/os.h"
+#include "parrot/core/reflect.h"
 #include "parrot/core/regex.h"
 #include "parrot/core/scheduler.h"
+#include "parrot/core/string_builder.h"
 #include "parrot/core/util.h"
-
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
 #define ITERATIONS (4194304)
 

@@ -82,8 +82,6 @@ extern ParrotCrashHandlerFunc Parrot_crash_handler;
 
 #define PARROT_UNREACHABLE() PARROT_FAIL_MSG("Unreachable")
 
-PARROT_API char *Parrot_escape_string_malloc(const char *str, size_t len, bool single);
-
 PARROT_API char *Parrot_vsprintf_malloc(const char *fmt, va_list ap);
 PARROT_API char *Parrot_sprintf_malloc(const char *fmt, ...);
 PARROT_API char *Parrot_strdup_malloc(const char *str);

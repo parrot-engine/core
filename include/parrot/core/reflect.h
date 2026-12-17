@@ -174,17 +174,14 @@ PARROT_API void ParrotReflect_unregister(ParrotReflect *self, const char *type);
 
 PARROT_API size_t ParrotReflect_get_type_count(ParrotReflect *self);
 
-PARROT_API char *ParrotReflect_parse_type(const char *type,
-                                          /* NULL = unwritten */ size_t *out_ptr_level,
-                                          /* NULL = unwritten */ bool *out_is_const);
+PARROT_API char *ParrotReflect_parse_type(const char *type, size_t *out_ptr_level_or_null, bool *out_is_const_or_null);
 
 #define ParrotReflect_resolve_type_or_neg(self, type) ParrotReflect_resolve_type_or_neg_ex(self, type, NULL, NULL, NULL)
-PARROT_API ptrdiff_t ParrotReflect_resolve_type_or_neg_ex(
-    ParrotReflect *self,
-    const char *type,
-    /* NULL = unwritten. See `ParrotReflect_parse_type` return */ char **out_parsed_type,
-    /* NULL = unwritten */ size_t *out_ptr_level,
-    /* NULL = unwritten */ bool *out_is_const);
+PARROT_API ptrdiff_t ParrotReflect_resolve_type_or_neg_ex(ParrotReflect *self,
+                                                          const char *type,
+                                                          char **out_parsed_type_or_null,
+                                                          size_t *out_ptr_level_or_null,
+                                                          bool *out_is_const_or_null);
 PARROT_API ptrdiff_t ParrotReflect_resolve_type_by_index_or_neg(ParrotReflect *self, size_t index);
 
 PARROT_API char *ParrotReflect_get_type_name_malloc(ParrotReflect *self, size_t type);
@@ -206,7 +203,6 @@ PARROT_API char *ParrotReflect_get_type_field_name_malloc(ParrotReflect *self, s
  */
 PARROT_API char *ParrotReflect_get_type_field_basename_malloc(ParrotReflect *self, size_t type, size_t field);
 PARROT_API size_t ParrotReflect_get_type_field_size(ParrotReflect *self, size_t type, size_t field);
-PARROT_API size_t ParrotReflect_get_type_field_array_index(ParrotReflect *self, size_t type, size_t field);
 PARROT_API size_t ParrotReflect_get_type_field_array_size_or_zero(ParrotReflect *self, size_t type, size_t field);
 PARROT_API bool ParrotReflect_get_type_field_tag_or_null(
     ParrotReflect *self, size_t type, size_t field, const char *key, ParrotReflectDescriptionTag *out_or_null);

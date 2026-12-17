@@ -396,7 +396,7 @@ ptrdiff_t ParrotReflect_resolve_type_or_neg_ex(
         type = alias_info->value;
     }
 
-    ptrdiff_t ret = ParrotArray_find_or_neg(self->sh_types, type);
+    ptrdiff_t ret = ParrotArray_finds_or_neg(self->sh_types, type);
     if (out_parsed_type) {
         *out_parsed_type = parsed_type;
     } else {
@@ -465,7 +465,7 @@ size_t ParrotReflect_get_type_field_offset(ParrotReflect *self, size_t type, siz
     return (*type_info->sh_fields)[index].offset;
 }
 
-char *ParrotReflect_get_type_field_typename(ParrotReflect *self, size_t type, size_t field) {
+char *ParrotReflect_get_type_field_typename_malloc(ParrotReflect *self, size_t type, size_t field) {
     ParrotReflectTypeInfo *type_info = resolve_type_info(self, type);
     PARROT_FAIL_NULL(type_info);
     PARROT_FAIL_COND(field >= ParrotArray_size(*type_info->sh_fields));
@@ -474,7 +474,7 @@ char *ParrotReflect_get_type_field_typename(ParrotReflect *self, size_t type, si
     return strcpy(calloc(strlen(field_info->type) + 1, sizeof(char)), field_info->type);
 }
 
-char *ParrotReflect_get_type_field_name(ParrotReflect *self, size_t type, size_t field) {
+char *ParrotReflect_get_type_field_name_malloc(ParrotReflect *self, size_t type, size_t field) {
     ParrotReflectTypeInfo *type_info = resolve_type_info(self, type);
     PARROT_FAIL_NULL(type_info);
     PARROT_FAIL_COND(field >= ParrotArray_size(*type_info->sh_fields));
@@ -483,7 +483,7 @@ char *ParrotReflect_get_type_field_name(ParrotReflect *self, size_t type, size_t
     return strcpy(calloc(strlen(field_info->key) + 1, sizeof(char)), field_info->key);
 }
 
-char *ParrotReflect_get_type_field_basename(ParrotReflect *self, size_t type, size_t field) {
+char *ParrotReflect_get_type_field_basename_malloc(ParrotReflect *self, size_t type, size_t field) {
     ParrotReflectTypeInfo *type_info = resolve_type_info(self, type);
     PARROT_FAIL_NULL(type_info);
     PARROT_FAIL_COND(field >= ParrotArray_size(*type_info->sh_fields));
@@ -499,15 +499,6 @@ size_t ParrotReflect_get_type_field_size(ParrotReflect *self, size_t type, size_
 
     ParrotReflectTypeFieldInfo *field_info = &(*type_info->sh_fields)[field];
     return field_info->size;
-}
-
-size_t ParrotReflect_get_type_field_array_index(ParrotReflect *self, size_t type, size_t field) {
-    ParrotReflectTypeInfo *type_info = resolve_type_info(self, type);
-    PARROT_FAIL_NULL(type_info);
-    PARROT_FAIL_COND(field >= ParrotArray_size(*type_info->sh_fields));
-
-    ParrotReflectTypeFieldInfo *field_info = &(*type_info->sh_fields)[field];
-    return field_info->array_index;
 }
 
 size_t ParrotReflect_get_type_field_array_size_or_zero(ParrotReflect *self, size_t type, size_t field) {
