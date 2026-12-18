@@ -100,6 +100,8 @@ void ParrotStringBuilder_escape(ParrotStringBuilder *self, const char *str, size
             ParrotStringBuilder_append(self, "\\t");
             break;
         case '\\':
+            ParrotStringBuilder_append(self, "\\\\");
+            break;
         case '"':
             ParrotStringBuilder_append(self, !single ? "\\\"" : "\"");
             break;
