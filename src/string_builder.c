@@ -89,7 +89,7 @@ void ParrotStringBuilder_escape(ParrotStringBuilder *self, const char *str, size
 
     for (size_t i = 0; i < len; i++) {
         unsigned char c = str[i];
-        switch (*str) {
+        switch (c) {
         case '\n':
             ParrotStringBuilder_append(self, "\\n");
             break;
