@@ -52,7 +52,7 @@ ParrotBuffer *ParrotBuffer_new_file(FILE *file) {
 
 typedef struct {
     const uint8_t **p_data;
-    size_t size_or_neg;
+    ptrdiff_t size_or_neg;
 
     ParrotScope *scope_or_null;
     ParrotBufferWrite write;
@@ -61,7 +61,7 @@ typedef struct {
 static bool bytearray_read(ParrotScope *scope, size_t offset, size_t size, uint8_t *out) {
     BytearrayCtx *ctx = ParrotScope_get_ctx(scope, BytearrayCtx *);
 
-    if (ctx->size_or_neg >= 0 && offset + size >= ctx->size_or_neg) {
+    if (ctx->size_or_neg >= 0 && offset + size >= (size_t)ctx->size_or_neg) {
         return false;
     }
 
