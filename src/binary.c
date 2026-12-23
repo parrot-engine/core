@@ -63,7 +63,7 @@ typedef struct {
 static bool bytearray_read(ParrotScope *scope, size_t offset, size_t size, uint8_t *out) {
     BytearrayCtx *ctx = ParrotScope_get_ctx(scope, BytearrayCtx *);
 
-    if (ctx->size_or_neg >= 0 && offset + size >= (size_t)ctx->size_or_neg) {
+    if (ctx->size_or_neg >= 0 && offset + size > (size_t)ctx->size_or_neg) {
         return false;
     }
 
@@ -82,11 +82,12 @@ static void bytearray_write_wrapper(ParrotScope *scope, size_t size, const uint8
 static void bytearray_write(ParrotScope *scope, size_t size, const uint8_t *data) {
     BytearrayCtx *ctx = ParrotScope_get_ctx(scope, BytearrayCtx *);
 
-    if (ctx->size_or_neg >= 0 && ctx->write_offset + size >= (size_t)ctx->size_or_neg) {
+    if (ctx->size_or_neg >= 0 && ctx->write_offset + size > (size_t)ctx->size_or_neg) {
         return;
     }
 
-    memcpy(*ctx->p_data, data, size);
+    memcpy(*ctx->p_data + ctx->write_offset, data, size);
+    ctx->write_offset += size;
 }
 
 ParrotBuffer *
@@ -109,7 +110,7 @@ ParrotBuffer_new_bytearray(ParrotScope *scope_or_null, void **p_data, ptrdiff_t 
     return ParrotBuffer_new(work_scope, bytearray_read, bytearray_write_wrapper);
 }
 
-ParrotBuffer *ParrotBuffer_new_bytearray_with_write(ParrotScope *scope_or_null, void **p_data, ptrdiff_t size_or_neg) {
+ParrotBuffer *ParrotBuffer_new_bytearray_with_write(void **p_data, ptrdiff_t size_or_neg) {
     PARROT_FAIL_NULL(p_data);
 
     ParrotScope *work_scope = ParrotScope_new(NULL);
@@ -117,12 +118,6 @@ ParrotBuffer *ParrotBuffer_new_bytearray_with_write(ParrotScope *scope_or_null, 
 
     ctx->p_data = (uint8_t **)p_data;
     ctx->size_or_neg = size_or_neg;
-
-    ctx->scope_or_null = scope_or_null;
-
-    if (ctx->scope_or_null) {
-        ParrotScope_set_parent(scope_or_null, work_scope);
-    }
 
     return ParrotBuffer_new(work_scope, bytearray_read, bytearray_write);
 }
