@@ -26,9 +26,11 @@ PARROT_API ParrotBuffer *ParrotBuffer_new(/* Auto-deleted at end if not NULL */ 
                                           ParrotBufferWrite write_or_null);
 PARROT_API ParrotBuffer *ParrotBuffer_new_file(FILE *file);
 PARROT_API ParrotBuffer *ParrotBuffer_new_bytearray(/* Auto-deleted at end if not NULL */ ParrotScope *scope_or_null,
-                                                    const void **p_data,
+                                                    void **p_data,
                                                     ptrdiff_t size_or_neg,
                                                     ParrotBufferWrite write_or_null);
+PARROT_API ParrotBuffer *ParrotBuffer_new_bytearray_with_write(
+    /* Auto-deleted at end if not NULL */ ParrotScope *scope_or_null, void **p_data, ptrdiff_t size_or_neg);
 #define ParrotBuffer_new_stbds_array(p_arr_data) ParrotBuffer_new_stbds_array_raw(&(p_arr_data));
 ParrotBuffer *ParrotBuffer_new_array_raw(/* Pointer to ParrotArray */ uint8_t **p_arr_data);
 PARROT_API void ParrotBuffer_delete(ParrotBuffer *self);
