@@ -3,9 +3,10 @@
 #include "parrot/core/util.h"
 
 struct ParrotBuffer {
+    ParrotScope *scope;
+
     ParrotBufferRead read;
     ParrotBufferWrite write;
-    ParrotScope *scope;
 
     size_t bytes_written;
     size_t align_bytes_written;
@@ -14,12 +15,12 @@ struct ParrotBuffer {
     size_t align_read_position;
 };
 
-ParrotBuffer *ParrotBuffer_new(ParrotScope *scope, ParrotBufferRead read, ParrotBufferWrite write) {
+ParrotBuffer *ParrotBuffer_new(ParrotScope *scope_or_null, ParrotBufferRead read, ParrotBufferWrite write) {
     ParrotBuffer *self = PARROT_ALLOC(ParrotBuffer);
 
+    self->scope = scope_or_null;
     self->read = read;
     self->write = write;
-    self->scope = scope;
 
     return self;
 }
@@ -51,16 +52,16 @@ ParrotBuffer *ParrotBuffer_new_file(FILE *file) {
 
 typedef struct {
     const uint8_t **p_data;
-    size_t size;
+    size_t size_or_neg;
 
-    ParrotScope *write_scope;
+    ParrotScope *scope_or_null;
     ParrotBufferWrite write;
 } BytearrayCtx;
 
 static bool bytearray_read(ParrotScope *scope, size_t offset, size_t size, uint8_t *out) {
     BytearrayCtx *ctx = ParrotScope_get_ctx(scope, BytearrayCtx *);
 
-    if (offset + size >= ctx->size) {
+    if (ctx->size_or_neg >= 0 && offset + size >= ctx->size_or_neg) {
         return false;
     }
 
@@ -72,28 +73,30 @@ static void bytearray_write_wrapper(ParrotScope *scope, size_t size, const uint8
     BytearrayCtx *ctx = ParrotScope_get_ctx(scope, BytearrayCtx *);
 
     if (ctx->write) {
-        ctx->write(ctx->write_scope, size, data);
+        ctx->write(ctx->scope_or_null, size, data);
     }
 }
 
-ParrotBuffer *
-ParrotBuffer_new_bytearray(ParrotScope *write_scope, const void **p_data, size_t size, ParrotBufferWrite write) {
+ParrotBuffer *ParrotBuffer_new_bytearray(ParrotScope *scope_or_null,
+                                         const void **p_data,
+                                         ptrdiff_t size_or_neg,
+                                         ParrotBufferWrite write) {
     PARROT_FAIL_NULL(p_data);
 
-    ParrotScope *scope = ParrotScope_new(NULL);
-    BytearrayCtx *ctx = ParrotScope_alloc_ctx(scope, BytearrayCtx);
+    ParrotScope *work_scope = ParrotScope_new(NULL);
+    BytearrayCtx *ctx = ParrotScope_alloc_ctx(work_scope, BytearrayCtx);
 
     ctx->p_data = (const uint8_t **)p_data;
-    ctx->size = size;
+    ctx->size_or_neg = size_or_neg;
 
-    ctx->write_scope = write_scope;
+    ctx->scope_or_null = scope_or_null;
     ctx->write = write;
 
-    if (ctx->write_scope) {
-        ParrotScope_set_parent(write_scope, scope);
+    if (ctx->scope_or_null) {
+        ParrotScope_set_parent(scope_or_null, work_scope);
     }
 
-    return ParrotBuffer_new(scope, bytearray_read, bytearray_write_wrapper);
+    return ParrotBuffer_new(work_scope, bytearray_read, bytearray_write_wrapper);
 }
 
 static bool array_read(ParrotScope *scope, size_t offset, size_t size, uint8_t *out) {
