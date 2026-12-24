@@ -30,8 +30,8 @@ PARROT_API ParrotBuffer *ParrotBuffer_new_bytearray(/* Auto-deleted at end if no
                                                     ptrdiff_t size_or_neg,
                                                     ParrotBufferWrite write_or_null);
 PARROT_API ParrotBuffer *ParrotBuffer_new_bytearray_with_write(void **p_data, ptrdiff_t size_or_neg);
-#define ParrotBuffer_new_stbds_array(p_arr_data) ParrotBuffer_new_stbds_array_raw(&(p_arr_data));
-ParrotBuffer *ParrotBuffer_new_array_raw(/* Pointer to ParrotArray */ uint8_t **p_arr_data);
+#define ParrotBuffer_new_ParrotArray(p_arr_data) ParrotBuffer_new_ParrotArrayx(&(p_arr_data));
+ParrotBuffer *ParrotBuffer_new_ParrotArrayx(/* Pointer to ParrotArray */ uint8_t **p_arr_data);
 PARROT_API void ParrotBuffer_delete(ParrotBuffer *self);
 PARROT_API void ParrotBuffer_vdelete(void *self);
 
@@ -70,7 +70,14 @@ PARROT_API void ParrotBuffer_write16s(ParrotBuffer *self, ParrotBufferEndian end
 PARROT_API void ParrotBuffer_write32s(ParrotBuffer *self, ParrotBufferEndian endian, int32_t data);
 PARROT_API void ParrotBuffer_write64s(ParrotBuffer *self, ParrotBufferEndian endian, int64_t data);
 
+PARROT_API bool ParrotBuffer_read_float(ParrotBuffer *self, ParrotBufferEndian endian, float *out);
+PARROT_API bool ParrotBuffer_read_double(ParrotBuffer *self, ParrotBufferEndian endian, double *out);
+
+PARROT_API void ParrotBuffer_write_float(ParrotBuffer *self, ParrotBufferEndian endian, float data);
+PARROT_API void ParrotBuffer_write_double(ParrotBuffer *self, ParrotBufferEndian endian, double data);
+
 PARROT_API void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str);
+PARROT_API void ParrotBuffer_write_asciiz(ParrotBuffer *self, const char *str);
 
 typedef struct {
     uint8_t *data;

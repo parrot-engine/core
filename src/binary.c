@@ -141,7 +141,7 @@ static void array_write(ParrotScope *scope, size_t size, const uint8_t *data) {
     memcpy(*p_arr_data + index, data, size);
 }
 
-ParrotBuffer *ParrotBuffer_new_array_raw(uint8_t **p_arr_data) {
+ParrotBuffer *ParrotBuffer_new_ParrotArrayx(uint8_t **p_arr_data) {
     ParrotScope *scope = ParrotScope_new(NULL);
     ParrotScope_set_ctx(scope, p_arr_data);
     return ParrotBuffer_new(scope, array_read, array_write);
@@ -458,6 +458,44 @@ void ParrotBuffer_write64s(ParrotBuffer *self, ParrotBufferEndian endian, int64_
     ParrotBuffer_write64(self, endian, value);
 }
 
+bool ParrotBuffer_read_float(ParrotBuffer *self, ParrotBufferEndian endian, float *out) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(out);
+
+#ifndef __STDC_IEC_559__
+    // TODO:
+#endif
+    return ParrotBuffer_read(self, endian, out, sizeof(float));
+}
+
+bool ParrotBuffer_read_double(ParrotBuffer *self, ParrotBufferEndian endian, double *out) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(out);
+
+#ifndef __STDC_IEC_559__
+    // TODO:
+#endif
+    return ParrotBuffer_read(self, endian, out, sizeof(double));
+}
+
+void ParrotBuffer_write_float(ParrotBuffer *self, ParrotBufferEndian endian, float data) {
+    PARROT_FAIL_NULL(self);
+
+#ifndef __STDC_IEC_559__
+    // TODO:
+#endif
+    ParrotBuffer_write(self, endian, &data, sizeof(float));
+}
+
+void ParrotBuffer_write_double(ParrotBuffer *self, ParrotBufferEndian endian, double data) {
+    PARROT_FAIL_NULL(self);
+
+#ifndef __STDC_IEC_559__
+    // TODO:
+#endif
+    ParrotBuffer_write(self, endian, &data, sizeof(double));
+}
+
 void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str) {
     PARROT_FAIL_NULL(self);
     PARROT_FAIL_NULL(str);
@@ -465,6 +503,13 @@ void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str) {
     while (*str) {
         ParrotBuffer_write8(self, *str++);
     }
+}
+
+void ParrotBuffer_write_asciiz(ParrotBuffer *self, const char *str) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(str);
+
+    ParrotBuffer_write_ascii(self, str);
     ParrotBuffer_write8(self, 0);
 }
 

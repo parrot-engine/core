@@ -1,6 +1,7 @@
 #ifndef PARROT_CORE_INCLUDE_PARROT_CORE_JSON_H_
 #define PARROT_CORE_INCLUDE_PARROT_CORE_JSON_H_
 
+#include "parrot/core/binary.h"
 #include "parrot/core/reflect.h"
 #include "parrot/core/scope.h"
 #include "parrot/core/string_builder.h"
@@ -13,14 +14,16 @@ typedef enum {
     ParrotJSONType_PTR,
 
     ParrotJSONType_STRING,
-    /// Interpeted as number when to string
+    /// Written as number when to JSON
     ParrotJSONType_INT,
-    /// Interpeted as number when to string
+    /// Written as number when to JSON
     ParrotJSONType_UINT,
-    /// Interpeted as number when to string
+    /// Written as number when to JSON
     ParrotJSONType_DOUBLE,
     ParrotJSONType_BOOL,
     ParrotJSONType_ARRAY,
+    /// Written as array when to JSON
+    ParrotJSONType_BYTEARRAY,
     ParrotJSONType_OBJECT,
 } ParrotJSONType;
 
@@ -37,6 +40,7 @@ typedef struct ParrotJSON {
         double double_;
         bool bool_;
         struct ParrotJSON *arr_array;
+        uint8_t *arr_bytearray;
         ParrotJSONObjectField *arr_object;
     } unique;
 } ParrotJSON;
@@ -50,7 +54,8 @@ struct ParrotJSONObjectField {
 PARROT_API ParrotJSON *ParrotJSON_unwrap(ParrotJSON *self);
 PARROT_API ParrotJSON ParrotJSON_wrap(ParrotJSON *self);
 
-PARROT_API void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder);
+PARROT_API void ParrotJSON_to_json(const ParrotJSON *self, ParrotStringBuilder *builder);
+PARROT_API void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer);
 
 typedef enum {
     /// Crashes in the case of cycles

@@ -1,5 +1,6 @@
 #include "parrot/core/json.h"
 #include "parrot/core/array.h"
+#include "parrot/core/binary.h"
 #include "parrot/core/reflect.h"
 #include "parrot/core/scope.h"
 #include "parrot/core/string_builder.h"
@@ -20,13 +21,16 @@ ParrotJSON ParrotJSON_wrap(ParrotJSON *self) {
     };
 }
 
-void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder) {
+void ParrotJSON_to_json(const ParrotJSON *self, ParrotStringBuilder *builder) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(builder);
+
     switch (self->type) {
     case ParrotJSONType_NULL:
         ParrotStringBuilder_append(builder, "null");
         break;
     case ParrotJSONType_PTR:
-        ParrotJSON_to_string(self->unique.ptr, builder);
+        ParrotJSON_to_json(self->unique.ptr, builder);
         break;
     case ParrotJSONType_STRING: {
         ParrotStringBuilder_append(builder, "\"");
@@ -108,7 +112,20 @@ void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder) 
                 ParrotStringBuilder_append(builder, ", ");
             }
 
-            ParrotJSON_to_string(&self->unique.arr_array[i], builder);
+            ParrotJSON_to_json(&self->unique.arr_array[i], builder);
+        }
+
+        ParrotStringBuilder_append(builder, "]");
+    } break;
+    case ParrotJSONType_BYTEARRAY: {
+        ParrotStringBuilder_append(builder, "[");
+
+        for (size_t i = 0; i < ParrotArray_size(self->unique.arr_bytearray); i++) {
+            if (i != 0) {
+                ParrotStringBuilder_append(builder, ", ");
+            }
+
+            ParrotStringBuilder_printf(builder, "%d", (int)self->unique.arr_bytearray[i]);
         }
 
         ParrotStringBuilder_append(builder, "]");
@@ -124,9 +141,130 @@ void ParrotJSON_to_string(const ParrotJSON *self, ParrotStringBuilder *builder) 
             ParrotStringBuilder_escape(
                 builder, self->unique.arr_object[i].name, strlen(self->unique.arr_object[i].name), false);
             ParrotStringBuilder_append(builder, "\": ");
-            ParrotJSON_to_string(&self->unique.arr_object[i].value, builder);
+            ParrotJSON_to_json(&self->unique.arr_object[i].value, builder);
         }
         ParrotStringBuilder_append(builder, "}");
+    } break;
+    }
+}
+
+void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(writer);
+
+    switch (self->type) {
+    case ParrotJSONType_NULL:
+        ParrotBuffer_write8(writer, 0xC0);
+        break;
+    case ParrotJSONType_PTR:
+        ParrotJSON_to_msgpack(self->unique.ptr, writer);
+        break;
+    case ParrotJSONType_STRING: {
+        size_t len = strlen(self->unique.string);
+        if (len <= UINT8_MAX) {
+            ParrotBuffer_write8(writer, 0xD9);
+            ParrotBuffer_write8(writer, len);
+        } else if (len <= UINT16_MAX) {
+            ParrotBuffer_write8(writer, 0xDA);
+            ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, len);
+        } else {
+            ParrotBuffer_write8(writer, 0xDB);
+            ParrotBuffer_write32(writer, ParrotBufferEndian_BIG, len);
+        }
+        ParrotBuffer_write_ascii(writer, self->unique.string);
+    } break;
+    case ParrotJSONType_INT: {
+        // OPTIMIZE: Use fixint but the conditions for if it can be stored are far more complex
+        if (self->unique.int_ >= INT8_MIN && self->unique.int_ <= INT8_MAX) {
+            ParrotBuffer_write8(writer, 0xD0);
+            ParrotBuffer_write8s(writer, self->unique.int_);
+        } else if (self->unique.int_ >= INT16_MIN && self->unique.int_ <= INT16_MAX) {
+            ParrotBuffer_write8(writer, 0xD1);
+            ParrotBuffer_write16s(writer, ParrotBufferEndian_BIG, self->unique.int_);
+        } else if (self->unique.int_ >= INT32_MIN && self->unique.int_ <= INT32_MAX) {
+            ParrotBuffer_write8(writer, 0xD2);
+            ParrotBuffer_write32s(writer, ParrotBufferEndian_BIG, self->unique.int_);
+        } else {
+            ParrotBuffer_write8(writer, 0xD3);
+            ParrotBuffer_write64s(writer, ParrotBufferEndian_BIG, self->unique.int_);
+        }
+    } break;
+    case ParrotJSONType_UINT: {
+        // OPTIMIZE: Use fixint but the conditions for if it can be stored are far more complex
+        if (self->unique.uint <= UINT8_MAX) {
+            ParrotBuffer_write8(writer, 0xCC);
+            ParrotBuffer_write8(writer, self->unique.uint);
+        } else if (self->unique.uint <= UINT16_MAX) {
+            ParrotBuffer_write8(writer, 0xCD);
+            ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, self->unique.uint);
+        } else if (self->unique.uint <= UINT32_MAX) {
+            ParrotBuffer_write8(writer, 0xCE);
+            ParrotBuffer_write32(writer, ParrotBufferEndian_BIG, self->unique.uint);
+        } else {
+            ParrotBuffer_write8(writer, 0xCF);
+            ParrotBuffer_write64(writer, ParrotBufferEndian_BIG, self->unique.uint);
+        }
+    } break;
+    case ParrotJSONType_DOUBLE: {
+        // OPTIMIZE: In practice, this condition will pass EXTREMELY rarely
+        if ((double)(float)self->unique.double_ == self->unique.double_) {
+            ParrotBuffer_write8(writer, 0xCA);
+            ParrotBuffer_write_float(writer, ParrotBufferEndian_BIG, self->unique.double_);
+        } else {
+            ParrotBuffer_write8(writer, 0xCB);
+            ParrotBuffer_write_double(writer, ParrotBufferEndian_BIG, self->unique.double_);
+        }
+    } break;
+    case ParrotJSONType_BOOL:
+        ParrotBuffer_write8(writer, self->unique.bool_ ? 0xC2 : 0xC3);
+        break;
+    case ParrotJSONType_ARRAY: {
+        size_t len = ParrotArray_size(self->unique.arr_array);
+        if (len <= UINT16_MAX) {
+            ParrotBuffer_write8(writer, 0xDC);
+            ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, len);
+        } else {
+            ParrotBuffer_write8(writer, 0xDD);
+            ParrotBuffer_write32(writer, ParrotBufferEndian_BIG, len);
+        }
+
+        for (size_t i = 0; i < len; i++) {
+            ParrotJSON_to_msgpack(&self->unique.arr_array[i], writer);
+        }
+    } break;
+    case ParrotJSONType_BYTEARRAY: {
+        size_t len = ParrotArray_size(self->unique.arr_bytearray);
+        if (len <= UINT8_MAX) {
+            ParrotBuffer_write8(writer, 0xC4);
+            ParrotBuffer_write8(writer, len);
+        } else if (len <= UINT16_MAX) {
+            ParrotBuffer_write8(writer, 0xC5);
+            ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, len);
+        } else {
+            ParrotBuffer_write8(writer, 0xC6);
+            ParrotBuffer_write32(writer, ParrotBufferEndian_BIG, len);
+        }
+        ParrotBuffer_write(writer, ParrotBufferEndian_HOST, self->unique.arr_bytearray, len);
+    } break;
+    case ParrotJSONType_OBJECT: {
+        size_t len = ParrotArray_size(self->unique.arr_object);
+        if (len <= UINT16_MAX) {
+            ParrotBuffer_write8(writer, 0xDE);
+            ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, len);
+        } else {
+            ParrotBuffer_write8(writer, 0xDF);
+            ParrotBuffer_write32(writer, ParrotBufferEndian_BIG, len);
+        }
+
+        for (size_t i = 0; i < len; i++) {
+            ParrotJSON key = (ParrotJSON){
+                .type = ParrotJSONType_STRING,
+                .unique.string = self->unique.arr_object[i].name,
+            };
+
+            ParrotJSON_to_msgpack(&key, writer);
+            ParrotJSON_to_msgpack(&self->unique.arr_object[i].value, writer);
+        }
     } break;
     }
 }
