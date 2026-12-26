@@ -76,6 +76,9 @@ PARROT_API bool ParrotBuffer_read_double(ParrotBuffer *self, ParrotBufferEndian 
 PARROT_API void ParrotBuffer_write_float(ParrotBuffer *self, ParrotBufferEndian endian, float data);
 PARROT_API void ParrotBuffer_write_double(ParrotBuffer *self, ParrotBufferEndian endian, double data);
 
+PARROT_API bool ParrotBuffer_read_ascii(ParrotBuffer *self, char *out_cstr, size_t len, bool null);
+PARROT_API char *ParrotBuffer_read_asciiz_malloc_or_null(ParrotBuffer *self);
+
 PARROT_API void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str);
 PARROT_API void ParrotBuffer_write_asciiz(ParrotBuffer *self, const char *str);
 

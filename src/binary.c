@@ -1,6 +1,7 @@
 #include "parrot/core/binary.h"
 #include "parrot/core/array.h"
 #include "parrot/core/util.h"
+#include <stdlib.h>
 
 struct ParrotBuffer {
     ParrotScope *scope;
@@ -494,6 +495,55 @@ void ParrotBuffer_write_double(ParrotBuffer *self, ParrotBufferEndian endian, do
     // TODO:
 #endif
     ParrotBuffer_write(self, endian, &data, sizeof(double));
+}
+
+bool ParrotBuffer_read_ascii(ParrotBuffer *self, char *out_cstr, size_t len, bool null) {
+    PARROT_FAIL_NULL(self);
+    PARROT_FAIL_NULL(out_cstr);
+
+    for (size_t i = 0; i < len; i++) {
+        uint8_t ascii;
+        if (!ParrotBuffer_read8(self, &ascii)) {
+            out_cstr[i] = '\0';
+            return false;
+        }
+
+        out_cstr[i] = Parrot_ascii_to_char(ascii);
+        if (null && out_cstr[i] == 0) {
+            break;
+        }
+    }
+
+    out_cstr[len] = '\0';
+    return true;
+}
+
+char *ParrotBuffer_read_asciiz_malloc_or_null(ParrotBuffer *self) {
+    PARROT_FAIL_NULL(self);
+
+    size_t capacity = 64;
+    char *str = calloc(capacity, sizeof(char));
+
+    size_t i = 0;
+    for (;;) {
+        uint8_t ascii;
+        if (!ParrotBuffer_read8(self, &ascii)) {
+            free(str);
+            return NULL;
+        }
+
+        if (i >= capacity) {
+            capacity *= 2;
+            str = realloc(str, sizeof(char) * capacity);
+        }
+
+        str[i] = Parrot_ascii_to_char(ascii);
+        if (str[i++] == 0) {
+            break;
+        }
+    }
+
+    return str;
 }
 
 void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str) {
