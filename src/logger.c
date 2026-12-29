@@ -82,6 +82,10 @@ void ParrotLogger_vlogf(ParrotLogger *self, ParrotLogLevel level, const char *fm
         .message = message,
     };
 
+    if (message[strlen(message) - 1] == '\n') {
+        message[strlen(message) - 1] = '\0';
+    }
+
     ParrotLogger_log(self, &log);
     free(message);
 }
