@@ -4,6 +4,7 @@
 #include "parrot/core/string_builder.h"
 #include "parrot/core/util.h"
 #include <stdarg.h>
+#include <string.h>
 
 typedef struct {
     ParrotLoggerCallback callback;
@@ -82,10 +83,6 @@ void ParrotLogger_vlogf(ParrotLogger *self, ParrotLogLevel level, const char *fm
         .message = message,
     };
 
-    if (message[strlen(message) - 1] == '\n') {
-        message[strlen(message) - 1] = '\0';
-    }
-
     ParrotLogger_log(self, &log);
     free(message);
 }
@@ -151,7 +148,41 @@ void ParrotLogger_log(ParrotLogger *self, const ParrotLog *log) {
         ParrotStringBuilder_printf(builder, "[%s] ", ParrotLogLevel_to_string(log->level));
     }
 
-    ParrotStringBuilder_append(builder, log->message);
+    bool multiline = false;
+    const char *message = log->message;
+
+    const char *message_newline = strchr(message, '\n');
+    if (message_newline) {
+        if (message_newline != &message[strlen(message) - 1]) {
+            multiline = true;
+        }
+    }
+
+    if (multiline) {
+        ParrotStringBuilder_printf(builder, "...\n");
+    }
+
+    for (;;) {
+        if (multiline && *message != '\n') {
+            ParrotStringBuilder_printf(builder, "  ");
+        }
+
+        while (*message && *message != '\n') {
+            ParrotStringBuilder_printf(builder, "%c", *message);
+            message++;
+        }
+
+        if (!(*message)) {
+            break;
+        }
+
+        message++;
+        if (!multiline || !(*message)) {
+            break;
+        }
+
+        ParrotStringBuilder_append(builder, "\n");
+    }
 
     char *formatted = ParrotStringBuilder_build_malloc(builder);
     ParrotScope_push_free(scope, formatted);
