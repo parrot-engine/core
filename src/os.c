@@ -105,15 +105,15 @@ uint64_t (*Parrot_os_get_performance_counter)(void) = IMPL(Parrot_os_get_perform
 
 uint64_t (*Parrot_os_get_performance_frequency)(void) = IMPL(Parrot_os_get_performance_frequency_impl);
 
-void (*Parrot_os_sleep)(double seconds) = IMPL(Parrot_os_sleep_impl);
+void (*Parrot_os_sleep)(double seconds_or_zeroneg) = IMPL(Parrot_os_sleep_impl);
 
-void Parrot_os_sleep_precise(double seconds) {
+void Parrot_os_sleep_precise(double seconds_or_zeroneg) {
     uint64_t begin = Parrot_os_get_performance_counter();
     uint64_t frequency = Parrot_os_get_performance_frequency();
 
-    Parrot_os_sleep(seconds - 0.002);
+    Parrot_os_sleep(seconds_or_zeroneg - 0.002);
 
-    while (Parrot_os_get_performance_counter() - begin < frequency * seconds) {
+    while (Parrot_os_get_performance_counter() - begin < frequency * seconds_or_zeroneg) {
         Parrot_os_yield();
     }
 }

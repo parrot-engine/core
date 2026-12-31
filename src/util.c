@@ -59,4 +59,19 @@ char *Parrot_strndup_malloc(const char *str, size_t len) {
     return dup;
 }
 
+bool Parrot_strstartswith(const char *str, const char *prefix) {
+    return strncmp(str, prefix, strlen(prefix)) == 0;
+}
+
+bool Parrot_strendswith(const char *str, const char *suffix) {
+    size_t str_len = strlen(str);
+    size_t suffix_len = strlen(suffix);
+
+    if (suffix_len > str_len) {
+        return false;
+    }
+
+    return strcmp(str + str_len - suffix_len, suffix) == 0;
+}
+
 ParrotCrashHandlerFunc Parrot_crash_handler = Parrot_crash_handler_impl;
