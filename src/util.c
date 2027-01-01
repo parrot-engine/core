@@ -4,12 +4,8 @@
 #include "parrot/core/string_builder.h"
 #include "parrot/core/util.h"
 
-static void Parrot_crash_handler_impl(const char *fmt, ...) {
-    va_list args;
-    va_start(args, fmt);
-    vfprintf(stderr, fmt, args);
-    va_end(args);
-
+static void Parrot_crash_handler_impl(const char *msg) {
+    fprintf(stderr, "%s\n", msg);
     abort();
 }
 

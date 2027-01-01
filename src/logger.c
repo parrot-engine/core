@@ -20,6 +20,9 @@ struct ParrotLogger {
     ParrotLoggerCallbackEntry *arr_callbacks;
 };
 
+static ParrotLogger *crash_handler_logger = NULL;
+static ParrotCrashHandlerFunc crash_handler_logger_old = NULL;
+
 ParrotLogger *ParrotLogger_new(ParrotLoggerConfig config) {
     ParrotLogger *self = PARROT_ALLOC(ParrotLogger);
 
@@ -41,6 +44,22 @@ void ParrotLogger_delete(ParrotLogger *self) {
 
 void ParrotLogger_vdelete(ParrotLogger *self) {
     ParrotLogger_delete(self);
+}
+
+static void crash_handler(const char *msg) {
+    if (crash_handler_logger) {
+        ParrotLogger_logf(crash_handler_logger, ParrotLogLevel_FATAL, "%s\n", msg);
+    }
+
+    crash_handler_logger_old(msg);
+}
+
+void ParrotLogger_hook_crash_handler(ParrotLogger *self) {
+    PARROT_FAIL_NULL(self);
+
+    crash_handler_logger = self;
+    crash_handler_logger_old = Parrot_crash_handler;
+    Parrot_crash_handler = crash_handler;
 }
 
 void ParrotLogger_set_log_level(ParrotLogger *self, ParrotLogLevel level) {

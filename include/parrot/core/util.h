@@ -29,7 +29,7 @@
 #include <string.h> // IWYU pragma: keep
 
 /// Handles crashing the program and sometimes collecting extra info
-typedef void (*ParrotCrashHandlerFunc)(const char *fmt, ...);
+typedef void (*ParrotCrashHandlerFunc)(const char *msg);
 
 extern ParrotCrashHandlerFunc Parrot_crash_handler;
 
@@ -53,7 +53,8 @@ extern ParrotCrashHandlerFunc Parrot_crash_handler;
 
 #define PARROT_FAIL_FMT(fmt, ...)                                                                                       \
     do {                                                                                                                \
-        Parrot_crash_handler("(%s:%d in \"%s\") ERROR: " fmt "\n", __FILE__, __LINE__, __func__, ##__VA_ARGS__);        \
+        Parrot_crash_handler(                                                                                           \
+            Parrot_sprintf_malloc("(%s:%d in \"%s\") ERROR: " fmt, __FILE__, __LINE__, __func__, ##__VA_ARGS__));       \
         abort();                                                                                                        \
     } while (0)
 #define PARROT_FAIL_MSG(msg) PARROT_FAIL_FMT("%s", msg)

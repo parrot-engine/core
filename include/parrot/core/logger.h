@@ -33,6 +33,8 @@ PARROT_API ParrotLogger *ParrotLogger_new(ParrotLoggerConfig config);
 PARROT_API void ParrotLogger_delete(ParrotLogger *self);
 PARROT_API void ParrotLogger_vdelete(ParrotLogger *self);
 
+PARROT_API void ParrotLogger_hook_crash_handler(ParrotLogger *self);
+
 PARROT_API void ParrotLogger_set_log_level(ParrotLogger *self, ParrotLogLevel level);
 
 PARROT_API void ParrotLogger_add(ParrotLogger *self, ParrotLoggerCallback callback, void *ctx);
