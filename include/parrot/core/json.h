@@ -56,6 +56,7 @@ PARROT_API ParrotJSON ParrotJSON_wrap(ParrotJSON *self);
 
 PARROT_API void ParrotJSON_to_json(const ParrotJSON *self, ParrotStringBuilder *builder);
 PARROT_API void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer);
+PARROT_API bool ParrotJSON_from_msgpack(ParrotScope *scope, ParrotBuffer *reader, ParrotJSON *out);
 
 typedef enum {
     /// Crashes in the case of cycles

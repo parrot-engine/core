@@ -269,6 +269,205 @@ void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer) {
     }
 }
 
+static bool decode_uint_power(ParrotBuffer *reader, ParrotBufferEndian endian, int power, uint64_t *out) {
+    switch (power) {
+    case 0: {
+        uint8_t n = 0;
+        if (!ParrotBuffer_read8(reader, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 1: {
+        uint16_t n = 0;
+        if (!ParrotBuffer_read16(reader, endian, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 2: {
+        uint32_t n = 0;
+        if (!ParrotBuffer_read32(reader, endian, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 3:
+        return ParrotBuffer_read64(reader, endian, out);
+    default:
+        return false;
+    }
+}
+
+static int64_t decode_sint_power(ParrotBuffer *reader, ParrotBufferEndian endian, int power, int64_t *out) {
+    switch (power) {
+    case 0: {
+        int8_t n = 0;
+        if (!ParrotBuffer_read8s(reader, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 1: {
+        int16_t n = 0;
+        if (!ParrotBuffer_read16s(reader, endian, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 2: {
+        int32_t n = 0;
+        if (!ParrotBuffer_read32s(reader, endian, &n)) {
+            return false;
+        }
+        *out = n;
+        return true;
+    }
+    case 3:
+        return ParrotBuffer_read64s(reader, endian, out);
+    default:
+        return false;
+    }
+}
+
+bool ParrotJSON_from_msgpack(ParrotScope *scope, ParrotBuffer *reader, ParrotJSON *out) {
+    PARROT_FAIL_NULL(scope);
+    PARROT_FAIL_NULL(reader);
+    PARROT_FAIL_NULL(out);
+
+    ParrotScope *work_scope = ParrotScope_new(scope);
+
+    uint8_t type;
+    PARROT_SRET_V(!ParrotBuffer_read8(reader, &type), work_scope, false);
+
+    memset(out, 0, sizeof(ParrotJSON));
+
+    if (type <= 0x7F) {
+        out->type = ParrotJSONType_INT;
+        out->unique.int_ = type & 0x7F;
+    } else if (type >= 0xE0) {
+        out->type = ParrotJSONType_UINT;
+        out->unique.int_ = -(type & 0x1F);
+    } else if (type == 0xC0) {
+        out->type = ParrotJSONType_NULL;
+    } else if (type == 0xC2) {
+        out->type = ParrotJSONType_BOOL;
+        out->unique.bool_ = false;
+    } else if (type == 0xC3) {
+        out->type = ParrotJSONType_BOOL;
+        out->unique.bool_ = true;
+    } else if (type >= 0xC4 && type <= 0xC6) {
+        out->type = ParrotJSONType_BYTEARRAY;
+        ParrotScope_push_free(work_scope, out->unique.arr_bytearray);
+
+        uint64_t size;
+        PARROT_SRET_V(!decode_uint_power(reader, ParrotBufferEndian_BIG, type - 0xC4, &size), work_scope, false);
+
+        ParrotArray_alloc(out->unique.arr_bytearray, size);
+        PARROT_SRET_V(
+            !ParrotBuffer_read(reader, ParrotBufferEndian_HOST, out->unique.arr_bytearray, size), work_scope, false);
+    } else if (type == 0xCA) {
+        out->type = ParrotJSONType_DOUBLE;
+
+        float n;
+        PARROT_SRET_V(!ParrotBuffer_read_float(reader, ParrotBufferEndian_BIG, &n), work_scope, false);
+
+        out->unique.double_ = n;
+    } else if (type == 0xCB) {
+        out->type = ParrotJSONType_DOUBLE;
+        PARROT_SRET_V(
+            !ParrotBuffer_read_double(reader, ParrotBufferEndian_BIG, &out->unique.double_), work_scope, false);
+    } else if (type >= 0xCC && type <= 0xCF) {
+        out->type = ParrotJSONType_UINT;
+        PARROT_SRET_V(
+            !decode_uint_power(reader, ParrotBufferEndian_BIG, type - 0xCC, &out->unique.uint), work_scope, false);
+    } else if (type >= 0xD0 && type <= 0xD3) {
+        out->type = ParrotJSONType_INT;
+        PARROT_SRET_V(
+            !decode_sint_power(reader, ParrotBufferEndian_BIG, type - 0xD0, &out->unique.int_), work_scope, false);
+    } else if ((type >= 0xD9 && type <= 0xDB) || (type >= 0xA0 && type <= 0xBF)) {
+        out->type = ParrotJSONType_STRING;
+
+        uint64_t size;
+        if (type >= 0xA0 && type <= 0xBF) {
+            size = type & 0x1F;
+        } else {
+            PARROT_SRET_V(!decode_uint_power(reader, ParrotBufferEndian_BIG, type - 0xD9, &size), work_scope, false);
+        }
+
+        char *str = ParrotScope_allocx(work_scope, sizeof(char) * (size + 1));
+        PARROT_SRET_V(!ParrotBuffer_read_ascii(reader, str, size, false), work_scope, false);
+        out->unique.string = str;
+    } else if ((type >= 0xDC && type <= 0xDD) || (type >= 0x90 && type <= 0x9F)) {
+        {
+            ParrotJSON *json = ParrotScope_alloc(work_scope, ParrotJSON);
+            out->type = ParrotJSONType_PTR;
+            out->unique.ptr = json;
+
+            out = json;
+        }
+        out->type = ParrotJSONType_ARRAY;
+
+        ParrotScope_push_arrfree(work_scope, out->unique.arr_array);
+
+        uint64_t size;
+        if (type >= 0x90 && type <= 0x9F) {
+            size = type & 0x0F;
+        } else {
+            PARROT_SRET_V(!decode_uint_power(reader, ParrotBufferEndian_BIG, type - 0xDC + 1, &size), work_scope, false);
+        }
+
+        for (size_t i = 0; i < size; i++) {
+            ParrotJSON json;
+            PARROT_SRET_V(!ParrotJSON_from_msgpack(work_scope, reader, &json), work_scope, false);
+            ParrotArray_push(out->unique.arr_array, json);
+        }
+    } else if ((type >= 0xDE && type <= 0xDF) || (type >= 0x80 && type <= 0x8F)) {
+        {
+            ParrotJSON *json = ParrotScope_alloc(work_scope, ParrotJSON);
+            out->type = ParrotJSONType_PTR;
+            out->unique.ptr = json;
+
+            out = json;
+        }
+        out->type = ParrotJSONType_OBJECT;
+
+        ParrotScope_push_arrfree(work_scope, out->unique.arr_object);
+
+        uint64_t size;
+        if (type >= 0x80 && type <= 0x8F) {
+            size = type & 0x0F;
+        } else {
+            PARROT_SRET_V(!decode_uint_power(reader, ParrotBufferEndian_BIG, type - 0xDE + 1, &size), work_scope, false);
+        }
+
+        for (size_t i = 0; i < size; i++) {
+            ParrotJSON key_json;
+            PARROT_SRET_V(!ParrotJSON_from_msgpack(work_scope, reader, &key_json), work_scope, false);
+            PARROT_SRET_V(key_json.type != ParrotJSONType_STRING, work_scope, false);
+
+            ParrotJSON value_json;
+            PARROT_SRET_V(!ParrotJSON_from_msgpack(work_scope, reader, &value_json), work_scope, false);
+
+            ParrotArray_push(out->unique.arr_object,
+                             ((ParrotJSONObjectField){
+                                 .name = key_json.unique.string,
+                                 .value = value_json,
+                             }));
+        }
+    } else {
+        ParrotScope_delete(work_scope);
+        return false;
+    }
+
+    return true;
+}
+
 typedef struct {
     const void *data;
     uint16_t id;

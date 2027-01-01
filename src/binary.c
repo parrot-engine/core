@@ -523,6 +523,7 @@ char *ParrotBuffer_read_asciiz_malloc_or_null(ParrotBuffer *self) {
 
     size_t capacity = 64;
     char *str = calloc(capacity, sizeof(char));
+    PARROT_FAIL_NULL(str);
 
     size_t i = 0;
     for (;;) {
@@ -551,7 +552,7 @@ void ParrotBuffer_write_ascii(ParrotBuffer *self, const char *str) {
     PARROT_FAIL_NULL(str);
 
     while (*str) {
-        ParrotBuffer_write8(self, *str++);
+        ParrotBuffer_write8(self, Parrot_ascii_to_char(*str++));
     }
 }
 
@@ -707,6 +708,8 @@ uint8_t Parrot_char_to_ascii(char c) {
         return 0x22;
     case '#':
         return 0x23;
+    case '$':
+        return 0x24;
     case '%':
         return 0x25;
     case '&':
@@ -907,6 +910,8 @@ char Parrot_ascii_to_char(uint8_t ascii) {
         return '"';
     case 0x23:
         return '#';
+    case 0x24:
+        return '$';
     case 0x25:
         return '%';
     case 0x26:

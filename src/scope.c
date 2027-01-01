@@ -64,6 +64,17 @@ void ParrotScope_set_ctx(ParrotScope *self, void *ctx) {
     self->ctx = ctx;
 }
 
+void *ParrotScope_allocx(ParrotScope *self, size_t size) {
+    PARROT_FAIL_NULL(self);
+
+    void *ptr = malloc(size);
+    memset(ptr, 0, size);
+
+    ParrotScope_push_free(self, ptr);
+
+    return ptr;
+}
+
 void *ParrotScope_alloc_ctx_raw(ParrotScope *self, size_t size) {
     PARROT_FAIL_NULL(self);
 

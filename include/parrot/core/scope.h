@@ -19,16 +19,10 @@ PARROT_API void *ParrotScope_alloc_ctx_raw(ParrotScope *self, size_t size);
 #define ParrotScope_get_ctx(self, type) ((type)ParrotScope_get_ctx_raw(self))
 PARROT_API void *ParrotScope_get_ctx_raw(ParrotScope *self);
 
-#define ParrotScope_alloc_ptr_arrfree(p_self, p_arr)                                                                    \
-    do {                                                                                                                \
-        p_arr = malloc(sizeof(void *));                                                                                 \
-        ParrotScope_push_free(p_self, p_arr);                                                                           \
-        *(p_arr) = NULL;                                                                                                \
-                                                                                                                        \
-        ParrotScope_push_arrfree(p_self, *(p_arr));                                                                     \
-    } while (0)
-
 PARROT_API void ParrotScope_set_parent(ParrotScope *self, /* NULL = no parent */ ParrotScope *parent);
+
+#define ParrotScope_alloc(self, type) (type *)ParrotScope_allocx(self, sizeof(type))
+PARROT_API void *ParrotScope_allocx(ParrotScope *self, size_t size);
 
 PARROT_API uint32_t ParrotScope_push(ParrotScope *self, void (*func)(void *ctx), void *ctx);
 PARROT_API uint32_t ParrotScope_push_with_free(ParrotScope *self,

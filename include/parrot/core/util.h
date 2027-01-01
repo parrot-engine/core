@@ -77,8 +77,20 @@ extern ParrotCrashHandlerFunc Parrot_crash_handler;
             return value;                                                                                               \
         }                                                                                                               \
     } while (0)
-
+#define PARROT_RET_V PARROT_RET_COND_V
 #define PARROT_RET_COND(cond) PARROT_RET_COND_V(cond, )
+#define PARROT_RET PARROT_RET_COND
+
+#define PARROT_SRET_COND_V(cond, scope, value)                                                                          \
+    do {                                                                                                                \
+        if (cond) {                                                                                                     \
+            ParrotScope_delete(scope);                                                                                  \
+            return value;                                                                                               \
+        }                                                                                                               \
+    } while (0)
+#define PARROT_SRET_V PARROT_SRET_COND_V
+#define PARROT_SRET_COND(cond, scope) PARROT_SRET_COND_V(cond, scope, )
+#define PARROT_SRET PARROT_SRET_COND
 
 #define PARROT_UNREACHABLE() PARROT_FAIL_MSG("Unreachable")
 
