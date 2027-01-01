@@ -429,10 +429,10 @@ size_t ParrotReflect_get_type_size(ParrotReflect *self, size_t type) {
     return type_info->size;
 }
 
-bool ParrotReflect_get_type_tag_or_null(ParrotReflect *self,
-                                        size_t type,
-                                        const char *key,
-                                        ParrotReflectDescriptionTag *out_or_null) {
+bool ParrotReflect_get_type_tag(ParrotReflect *self,
+                                size_t type,
+                                const char *key,
+                                ParrotReflectDescriptionTag *out_or_null) {
     ParrotReflectTypeInfo *type_info = resolve_type_info(self, type);
     PARROT_FAIL_NULL(type_info);
 

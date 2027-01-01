@@ -186,10 +186,8 @@ PARROT_API ptrdiff_t ParrotReflect_resolve_type_by_index_or_neg(ParrotReflect *s
 
 PARROT_API char *ParrotReflect_get_type_name_malloc(ParrotReflect *self, size_t type);
 PARROT_API size_t ParrotReflect_get_type_size(ParrotReflect *self, size_t type);
-PARROT_API bool ParrotReflect_get_type_tag_or_null(ParrotReflect *self,
-                                                   size_t type,
-                                                   const char *key,
-                                                   ParrotReflectDescriptionTag *out_or_null);
+PARROT_API bool
+ParrotReflect_get_type_tag(ParrotReflect *self, size_t type, const char *key, ParrotReflectDescriptionTag *out_or_null);
 
 /// 0< = Not found
 PARROT_API ptrdiff_t ParrotReflect_get_type_field(ParrotReflect *self, size_t type, const char *name);

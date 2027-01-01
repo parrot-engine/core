@@ -51,9 +51,13 @@ struct ParrotJSONObjectField {
     ParrotJSON value;
 };
 
+PARROT_API ParrotJSON ParrotJSON_clone(const ParrotJSON *self, ParrotScope *scope);
+
+/// Creates a new ParrotJSON object, then returns a pointer to it in `out`
+PARROT_API ParrotJSON *ParrotJSON_new_wrapped(ParrotJSON *out);
 /// Unwrap all pointers to JSON
-PARROT_API ParrotJSON *ParrotJSON_unwrap(ParrotJSON *self);
 PARROT_API ParrotJSON ParrotJSON_wrap(ParrotJSON *self);
+PARROT_API ParrotJSON *ParrotJSON_unwrap(ParrotJSON *self);
 
 PARROT_API void ParrotJSON_to_json(const ParrotJSON *self, ParrotStringBuilder *builder);
 PARROT_API void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer);
@@ -69,13 +73,33 @@ typedef enum {
 } ParrotJSONSerializeDuplicateMode;
 
 typedef struct {
+    const void *data;
+    uint64_t id;
+} ParrotJSONSerializeDuplicate;
+
+typedef struct {
+    ParrotJSONSerializeDuplicate *arr_serialized_or_null;
+} ParrotJSONSerializeState;
+
+typedef struct {
     ParrotScope *scope;
     ParrotReflect *reflect;
 
     ParrotJSONSerializeDuplicateMode duplicate_mode;
+
+    bool ignore_custom_serializers;
+
+    /// Initialized for that function after first call if not NULL
+    ParrotJSONSerializeState *state_or_null;
 } ParrotJSONSerializeOptions;
 
+typedef struct {
+    void *ctx;
+
+    bool (*serialize_or_null)(void *ctx, ParrotJSON *out, const void *data, ParrotJSONSerializeOptions options);
+} ParrotJSONSerializeReflect;
+
 PARROT_API bool ParrotJSON_serialize(
-    ParrotJSON *out, const char *typename, const void *data, size_t count, const ParrotJSONSerializeOptions *options);
+    ParrotJSON *out, const char *typename, const void *data_or_null, size_t count, ParrotJSONSerializeOptions options);
 
 #endif // PARROT_CORE_INCLUDE_PARROT_CORE_JSON_H_
