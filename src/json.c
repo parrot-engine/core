@@ -746,6 +746,21 @@ bool ParrotJSON_serialize(
 
     ParrotScope_push_arrfree(scope, out->unique.sh_object);
 
+    if (options.serialize_types) {
+        char *json_typename = Parrot_strdup_malloc(parsed_typename);
+        ParrotScope_push_free(scope, json_typename);
+
+        ParrotArray_push(out->unique.sh_object,
+                         ((ParrotJSONObjectField){
+                             .key = "$type",
+                             .value =
+                                 (ParrotJSON){
+                                     .type = ParrotJSONType_STRING,
+                                     .unique.string = json_typename,
+                                 },
+                         }));
+    }
+
     if (options.duplicate_mode) {
         uint64_t id = ParrotArray_size(state->arr_serialized_or_null);
 

@@ -85,6 +85,7 @@ typedef struct {
     ParrotScope *scope;
     ParrotReflect *reflect;
 
+    bool serialize_types;
     ParrotJSONSerializeDuplicateMode duplicate_mode;
 
     bool ignore_custom_serializers;
