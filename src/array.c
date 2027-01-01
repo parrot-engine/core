@@ -271,3 +271,12 @@ void ParrotArray_delkx(void *arr, const void *key, size_t key_size) {
     PARROT_RET_COND(index < 0);
     ParrotArray_delx(arr, index, 1);
 }
+
+void *ParrotArrayBox_new(void) {
+    return PARROT_ALLOC(void *);
+}
+
+void ParrotArrayBox_delete(void *self) {
+    ParrotArray_freex(*(void **)self);
+    free(self);
+}
