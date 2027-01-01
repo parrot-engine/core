@@ -132,16 +132,16 @@ void ParrotJSON_to_json(const ParrotJSON *self, ParrotStringBuilder *builder) {
     } break;
     case ParrotJSONType_OBJECT: {
         ParrotStringBuilder_append(builder, "{");
-        for (size_t i = 0; i < ParrotArray_size(self->unique.arr_object); i++) {
+        for (size_t i = 0; i < ParrotArray_size(self->unique.sh_object); i++) {
             if (i != 0) {
                 ParrotStringBuilder_append(builder, ", ");
             }
 
             ParrotStringBuilder_append(builder, "\"");
             ParrotStringBuilder_escape(
-                builder, self->unique.arr_object[i].name, strlen(self->unique.arr_object[i].name), false);
+                builder, self->unique.sh_object[i].key, strlen(self->unique.sh_object[i].key), false);
             ParrotStringBuilder_append(builder, "\": ");
-            ParrotJSON_to_json(&self->unique.arr_object[i].value, builder);
+            ParrotJSON_to_json(&self->unique.sh_object[i].value, builder);
         }
         ParrotStringBuilder_append(builder, "}");
     } break;
@@ -247,7 +247,7 @@ void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer) {
         ParrotBuffer_write(writer, ParrotBufferEndian_HOST, self->unique.arr_bytearray, len);
     } break;
     case ParrotJSONType_OBJECT: {
-        size_t len = ParrotArray_size(self->unique.arr_object);
+        size_t len = ParrotArray_size(self->unique.sh_object);
         if (len <= UINT16_MAX) {
             ParrotBuffer_write8(writer, 0xDE);
             ParrotBuffer_write16(writer, ParrotBufferEndian_BIG, len);
@@ -259,11 +259,11 @@ void ParrotJSON_to_msgpack(const ParrotJSON *self, ParrotBuffer *writer) {
         for (size_t i = 0; i < len; i++) {
             ParrotJSON key = (ParrotJSON){
                 .type = ParrotJSONType_STRING,
-                .unique.string = self->unique.arr_object[i].name,
+                .unique.string = self->unique.sh_object[i].key,
             };
 
             ParrotJSON_to_msgpack(&key, writer);
-            ParrotJSON_to_msgpack(&self->unique.arr_object[i].value, writer);
+            ParrotJSON_to_msgpack(&self->unique.sh_object[i].value, writer);
         }
     } break;
     }
@@ -437,7 +437,7 @@ bool ParrotJSON_from_msgpack(ParrotScope *scope, ParrotBuffer *reader, ParrotJSO
         }
         out->type = ParrotJSONType_OBJECT;
 
-        ParrotScope_push_arrfree(work_scope, out->unique.arr_object);
+        ParrotScope_push_arrfree(work_scope, out->unique.sh_object);
 
         uint64_t size;
         if (type >= 0x80 && type <= 0x8F) {
@@ -454,9 +454,9 @@ bool ParrotJSON_from_msgpack(ParrotScope *scope, ParrotBuffer *reader, ParrotJSO
             ParrotJSON value_json;
             PARROT_SRET_V(!ParrotJSON_from_msgpack(work_scope, reader, &value_json), work_scope, false);
 
-            ParrotArray_push(out->unique.arr_object,
+            ParrotArray_puts(out->unique.sh_object,
                              ((ParrotJSONObjectField){
-                                 .name = key_json.unique.string,
+                                 .key = key_json.unique.string,
                                  .value = value_json,
                              }));
         }
@@ -610,7 +610,7 @@ static bool serialize(ParrotJSON *out, const char *typename, const void *data, s
 
     out->type = ParrotJSONType_OBJECT;
 
-    ParrotScope_push_arrfree(scope, out->unique.arr_object);
+    ParrotScope_push_arrfree(scope, out->unique.sh_object);
 
     if (ctx->options->duplicate_mode) {
         uint64_t id = ParrotArray_size(ctx->arr_serialized_or_null);
@@ -623,15 +623,15 @@ static bool serialize(ParrotJSON *out, const char *typename, const void *data, s
                 char *n = Parrot_sprintf_malloc("%d", ctx->arr_serialized_or_null[i].id);
                 ParrotScope_push_free(scope, n);
 
-                ParrotArray_push(out->unique.arr_object,
-                                 ((ParrotJSONObjectField){.name = "$ref",
+                ParrotArray_push(out->unique.sh_object,
+                                 ((ParrotJSONObjectField){.key = "$ref",
                                                           .value = (ParrotJSON){
                                                               .type = ParrotJSONType_STRING,
                                                               .unique.string = n,
                                                           }}));
             } else {
-                ParrotArray_push(out->unique.arr_object,
-                                 ((ParrotJSONObjectField){.name = "$ref",
+                ParrotArray_push(out->unique.sh_object,
+                                 ((ParrotJSONObjectField){.key = "$ref",
                                                           .value = (ParrotJSON){
                                                               .type = ParrotJSONType_UINT,
                                                               .unique.uint = ctx->arr_serialized_or_null[i].id,
@@ -645,16 +645,16 @@ static bool serialize(ParrotJSON *out, const char *typename, const void *data, s
             char *n = Parrot_sprintf_malloc("%d", id);
             ParrotScope_push_free(scope, n);
 
-            ParrotArray_push(out->unique.arr_object,
-                             ((ParrotJSONObjectField){.name = "$id",
+            ParrotArray_push(out->unique.sh_object,
+                             ((ParrotJSONObjectField){.key = "$id",
                                                       .value = (ParrotJSON){
                                                           .type = ParrotJSONType_STRING,
                                                           .unique.string = n,
                                                       }}));
         } else {
-            ParrotArray_push(out->unique.arr_object,
+            ParrotArray_push(out->unique.sh_object,
                              ((ParrotJSONObjectField){
-                                 .name = "$id",
+                                 .key = "$id",
                                  .value =
                                      (ParrotJSON){
                                          .type = ParrotJSONType_UINT,
@@ -692,9 +692,9 @@ static bool serialize(ParrotJSON *out, const char *typename, const void *data, s
             continue;
         }
 
-        ParrotArray_push(out->unique.arr_object,
+        ParrotArray_push(out->unique.sh_object,
                          ((ParrotJSONObjectField){
-                             .name = field_name,
+                             .key = field_name,
                              .value = field_json,
                          }));
 

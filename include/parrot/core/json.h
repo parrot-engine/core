@@ -41,12 +41,13 @@ typedef struct ParrotJSON {
         bool bool_;
         struct ParrotJSON *arr_array;
         uint8_t *arr_bytearray;
-        ParrotJSONObjectField *arr_object;
+        /// Not required to be a hashmap by the conversions but is convention
+        ParrotJSONObjectField *sh_object;
     } unique;
 } ParrotJSON;
 
 struct ParrotJSONObjectField {
-    const char *name;
+    const char *key;
     ParrotJSON value;
 };
 
