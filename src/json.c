@@ -611,6 +611,7 @@ bool ParrotJSON_serialize(
             tag_or_null = reflect_description_tag.value;
         }
     }
+    options.default_tag_or_null = NULL;
 
     if (tag_or_null) {
         if (!options.ignore_custom_serializers) {
