@@ -599,16 +599,12 @@ bool ParrotJSON_serialize(
     ptrdiff_t type =
         ParrotReflect_resolve_type_or_neg_ex(options.reflect, typename, &parsed_typename, &typename_ptr_level, NULL);
     ParrotScope_push_free(work_scope, parsed_typename);
-    if (type < 0) {
-        success = false;
-        goto end;
-    }
 
     bool custom_serializer = false;
     bool is_ParrotArray = false;
 
     const ParrotJSONSerializeTag *tag_or_null = NULL;
-    {
+    if (type >= 0) {
         ParrotReflectDescriptionTag reflect_description_tag;
         if (ParrotReflect_get_type_tag(
                 options.reflect, type, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &reflect_description_tag)) {
@@ -658,17 +654,27 @@ bool ParrotJSON_serialize(
     }
 
     if (force_array || count != 1) {
+        size_t element_size;
+        if (typename_ptr_level == 0) {
+            if (type < 0) {
+                success = false;
+                goto end;
+            }
+
+            element_size = ParrotReflect_get_type_size(options.reflect, type);
+        } else {
+            element_size = sizeof(void *);
+        }
+
         out = ParrotJSON_new_wrapped(out);
         ParrotScope_push_free(scope, out);
         out->type = ParrotJSONType_ARRAY;
 
         ParrotScope_push_arrfree(scope, out->unique.arr_array);
 
-        size_t elem_size = typename_ptr_level == 0 ? ParrotReflect_get_type_size(options.reflect, type) : sizeof(void *);
-
         for (size_t i = 0; i < count; i++) {
             ParrotJSON json;
-            if (!ParrotJSON_serialize(&json, typename, (const uint8_t *)data_or_null + i * elem_size, 1, options)) {
+            if (!ParrotJSON_serialize(&json, typename, (const uint8_t *)data_or_null + i * element_size, 1, options)) {
                 success = false;
                 goto end;
             }
@@ -749,6 +755,11 @@ bool ParrotJSON_serialize(
     if (strcmp(parsed_typename, PARROT_TYPE_STRING(ParrotJSON)) == 0) {
         ParrotJSON cloned = ParrotJSON_clone(data_or_null, scope);
         memcpy(out, &cloned, sizeof(ParrotJSON));
+        goto end;
+    }
+
+    if (type < 0) {
+        success = false;
         goto end;
     }
 
