@@ -81,6 +81,8 @@ typedef struct {
     ParrotJSONSerializeDuplicate *arr_serialized_or_null;
 } ParrotJSONSerializeState;
 
+typedef struct ParrotJSONSerializeTag ParrotJSONSerializeTag;
+
 typedef struct {
     ParrotScope *scope;
     ParrotReflect *reflect;
@@ -90,18 +92,20 @@ typedef struct {
 
     bool ignore_custom_serializers;
 
+    const ParrotJSONSerializeTag *default_tag_or_null;
+
     /// Initialized for that function after first call if not NULL
     ParrotJSONSerializeState *state_or_null;
 } ParrotJSONSerializeOptions;
 
-typedef struct {
+struct ParrotJSONSerializeTag {
     void *ctx;
 
     /// Array after N-1 dereferences
     size_t array_level_or_zero;
 
     bool (*serialize_or_null)(void *ctx, ParrotJSON *out, const void *data, ParrotJSONSerializeOptions options);
-} ParrotJSONSerializeTag;
+};
 
 PARROT_API bool ParrotJSON_serialize(
     ParrotJSON *out, const char *typename, const void *data_or_null, size_t count, ParrotJSONSerializeOptions options);

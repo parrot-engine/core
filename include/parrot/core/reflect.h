@@ -202,7 +202,7 @@ PARROT_API char *ParrotReflect_get_type_field_name_malloc(ParrotReflect *self, s
 PARROT_API char *ParrotReflect_get_type_field_basename_malloc(ParrotReflect *self, size_t type, size_t field);
 PARROT_API size_t ParrotReflect_get_type_field_size(ParrotReflect *self, size_t type, size_t field);
 PARROT_API size_t ParrotReflect_get_type_field_array_size_or_zero(ParrotReflect *self, size_t type, size_t field);
-PARROT_API bool ParrotReflect_get_type_field_tag_or_null(
+PARROT_API bool ParrotReflect_get_type_field_tag(
     ParrotReflect *self, size_t type, size_t field, const char *key, ParrotReflectDescriptionTag *out_or_null);
 
 #endif // PARROT_CORE_REFLECT_H_

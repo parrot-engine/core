@@ -603,7 +603,7 @@ bool ParrotJSON_serialize(
     bool custom_serializer = false;
     bool is_ParrotArray = false;
 
-    const ParrotJSONSerializeTag *tag_or_null = NULL;
+    const ParrotJSONSerializeTag *tag_or_null = options.default_tag_or_null;
     if (type >= 0) {
         ParrotReflectDescriptionTag reflect_description_tag;
         if (ParrotReflect_get_type_tag(
@@ -828,9 +828,17 @@ bool ParrotJSON_serialize(
 
         size_t offset = ParrotReflect_get_type_field_offset(options.reflect, type, i);
 
+        ParrotJSONSerializeOptions field_options = options;
+
+        ParrotReflectDescriptionTag field_tag;
+        if (ParrotReflect_get_type_field_tag(
+                options.reflect, type, i, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &field_tag)) {
+            field_options.default_tag_or_null = field_tag.value;
+        }
+
         ParrotJSON field_json;
         if (ParrotJSON_serialize(
-                &field_json, field_typename, (const uint8_t *)data_or_null + offset, field_count, options)) {
+                &field_json, field_typename, (const uint8_t *)data_or_null + offset, field_count, field_options)) {
             ParrotArray_push(out->unique.sh_object,
                              ((ParrotJSONObjectField){
                                  .key = field_name,
