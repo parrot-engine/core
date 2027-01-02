@@ -605,12 +605,13 @@ bool ParrotJSON_serialize(
     }
 
     bool custom_serializer = false;
+    bool is_ParrotArray = false;
 
-    const ParrotJSONSerializeReflect *tag_or_null = NULL;
+    const ParrotJSONSerializeTag *tag_or_null = NULL;
     {
         ParrotReflectDescriptionTag reflect_description_tag;
         if (ParrotReflect_get_type_tag(
-                options.reflect, type, PARROT_TYPE_STRING(ParrotJSONSerializeReflect), &reflect_description_tag)) {
+                options.reflect, type, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &reflect_description_tag)) {
             tag_or_null = reflect_description_tag.value;
 
             if (!options.ignore_custom_serializers) {
@@ -618,25 +619,36 @@ bool ParrotJSON_serialize(
                     custom_serializer = true;
                 }
             }
+
+            is_ParrotArray = tag_or_null->array_level_or_zero > 0;
         }
     }
 
-    while (typename_ptr_level > 0) {
+    bool force_array = false;
+    for (int derefs = 0; typename_ptr_level > 0; derefs++) {
         const void *ptr = *(void *const *)data_or_null;
         if (!ptr) {
-            out->type = ParrotJSONType_NULL;
+            out->type = is_ParrotArray ? ParrotJSONType_ARRAY : ParrotJSONType_NULL;
             goto end;
         }
 
-        if (!custom_serializer && typename_ptr_level == 1) {
-            if (strcmp(parsed_typename, PARROT_TYPE_STRING(char)) == 0) {
-                char *str = Parrot_strdup_malloc(*(const char **)data_or_null);
-                ParrotScope_push_free(scope, str);
+        if (!custom_serializer) {
+            if (typename_ptr_level == 1) {
+                if (strcmp(parsed_typename, PARROT_TYPE_STRING(char)) == 0) {
+                    char *str = Parrot_strdup_malloc(*(const char **)data_or_null);
+                    ParrotScope_push_free(scope, str);
 
-                out->type = ParrotJSONType_STRING;
-                out->unique.string = str;
+                    out->type = ParrotJSONType_STRING;
+                    out->unique.string = str;
 
-                goto end;
+                    goto end;
+                }
+            }
+
+            if (is_ParrotArray && derefs == tag_or_null->array_level_or_zero - 1) {
+                count = ParrotArray_sizex(ptr);
+                force_array = true;
+                break;
             }
         }
 
@@ -645,14 +657,14 @@ bool ParrotJSON_serialize(
         typename_ptr_level--;
     }
 
-    if (count != 1) {
+    if (force_array || count != 1) {
         out = ParrotJSON_new_wrapped(out);
         ParrotScope_push_free(scope, out);
         out->type = ParrotJSONType_ARRAY;
 
         ParrotScope_push_arrfree(scope, out->unique.arr_array);
 
-        size_t elem_size = ParrotReflect_get_type_size(options.reflect, type);
+        size_t elem_size = typename_ptr_level == 0 ? ParrotReflect_get_type_size(options.reflect, type) : sizeof(void *);
 
         for (size_t i = 0; i < count; i++) {
             ParrotJSON json;

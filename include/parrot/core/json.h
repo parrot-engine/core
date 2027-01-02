@@ -97,8 +97,11 @@ typedef struct {
 typedef struct {
     void *ctx;
 
+    /// Array after N-1 dereferences
+    size_t array_level_or_zero;
+
     bool (*serialize_or_null)(void *ctx, ParrotJSON *out, const void *data, ParrotJSONSerializeOptions options);
-} ParrotJSONSerializeReflect;
+} ParrotJSONSerializeTag;
 
 PARROT_API bool ParrotJSON_serialize(
     ParrotJSON *out, const char *typename, const void *data_or_null, size_t count, ParrotJSONSerializeOptions options);
