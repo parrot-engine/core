@@ -625,7 +625,7 @@ bool ParrotJSON_serialize(
     }
 
     bool force_array = false;
-    for (int derefs = 0; typename_ptr_level > 0; derefs++) {
+    for (size_t derefs = 0; typename_ptr_level > 0; derefs++) {
         const void *ptr = *(void *const *)data_or_null;
         if (!ptr) {
             out->type = is_ParrotArray ? ParrotJSONType_ARRAY : ParrotJSONType_NULL;
