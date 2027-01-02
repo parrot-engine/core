@@ -354,15 +354,23 @@ char *ParrotReflect_parse_type(const char *type, size_t *out_ptr_level, bool *ou
         type++;
     }
 
-    if (out_is_const && strncmp(type, "const", strlen("const")) == 0) {
-        *out_is_const = true;
+    if (strncmp(type, "const ", strlen("const ")) == 0) {
+        if (out_is_const) {
+            *out_is_const = true;
+        }
+
+        type += strlen("const");
+
+        while (*type && isspace(*type)) {
+            type++;
+        }
     }
 
     while (*type) {
         ParrotArray_push(arr_type_str, *type++);
     }
 
-    while (arr_type_str[ParrotArray_size(arr_type_str) - 1] == ' ' ||
+    while (isspace(arr_type_str[ParrotArray_size(arr_type_str) - 1]) ||
            arr_type_str[ParrotArray_size(arr_type_str) - 1] == '*') {
         if (out_ptr_level && arr_type_str[ParrotArray_size(arr_type_str) - 1] == '*') {
             (*out_ptr_level)++;

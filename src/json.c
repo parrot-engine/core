@@ -7,6 +7,7 @@
 #include "parrot/core/util.h"
 #include <inttypes.h>
 #include <limits.h>
+#include <string.h>
 
 ParrotJSON ParrotJSON_clone(const ParrotJSON *self, ParrotScope *scope) {
     PARROT_FAIL_NULL(self);
@@ -34,22 +35,32 @@ ParrotJSON ParrotJSON_clone(const ParrotJSON *self, ParrotScope *scope) {
     case ParrotJSONType_ARRAY:
     case ParrotJSONType_BYTEARRAY: {
         ParrotJSON *out = ParrotJSON_new_wrapped(&json);
+
+        ParrotScope_push_free(scope, out);
+
+        ParrotScope_push_arrfree(scope, out->unique.arr_array);
+
         out->type = self->type;
 
-        for (size_t i = 0; i < ParrotArray_sizex(out->unique.arr_array); i++) {
+        for (size_t i = 0; i < ParrotArray_size(self->unique.arr_array); i++) {
             if (self->type == ParrotJSONType_ARRAY) {
-                ParrotJSON cloned = ParrotJSON_clone(&out->unique.arr_array[i], scope);
+                ParrotJSON cloned = ParrotJSON_clone(&self->unique.arr_array[i], scope);
                 ParrotArray_push(out->unique.arr_array, cloned);
             } else {
-                ParrotArray_push(out->unique.arr_bytearray, out->unique.arr_bytearray[i]);
+                ParrotArray_push(out->unique.arr_bytearray, self->unique.arr_bytearray[i]);
             }
         }
     } break;
     case ParrotJSONType_OBJECT: {
         ParrotJSON *out = ParrotJSON_new_wrapped(&json);
+
+        ParrotScope_push_free(scope, out);
+
+        ParrotScope_push_arrfree(scope, out->unique.sh_object);
+
         out->type = self->type;
 
-        for (size_t i = 0; i < ParrotArray_size(out->unique.sh_object); i++) {
+        for (size_t i = 0; i < ParrotArray_size(self->unique.sh_object); i++) {
             char *key = Parrot_strdup_malloc(self->unique.sh_object[i].key);
             ParrotScope_push_free(scope, key);
 
@@ -591,6 +602,9 @@ bool ParrotJSON_serialize(
     ParrotScope *scope = ParrotScope_new(options.scope);
     ParrotScope *work_scope = ParrotScope_new(scope);
 
+    char *typename_derefed = Parrot_strdup_malloc(typename);
+    ParrotScope_push_free(work_scope, typename_derefed);
+
     memset(out, 0, sizeof(ParrotJSON));
 
     size_t typename_ptr_level;
@@ -632,6 +646,16 @@ bool ParrotJSON_serialize(
         }
 
         if (!custom_serializer) {
+            if (is_ParrotArray && derefs == tag_or_null->array_level_or_zero - 1) {
+                count = ParrotArray_sizex(ptr);
+                force_array = true;
+
+                data_or_null = ptr;
+                typename_ptr_level--;
+                *strrchr(typename_derefed, '*') = '\0';
+                break;
+            }
+
             if (typename_ptr_level == 1) {
                 if (strcmp(parsed_typename, PARROT_TYPE_STRING(char)) == 0) {
                     char *str = Parrot_strdup_malloc(*(const char **)data_or_null);
@@ -643,17 +667,12 @@ bool ParrotJSON_serialize(
                     goto end;
                 }
             }
-
-            if (is_ParrotArray && derefs == tag_or_null->array_level_or_zero - 1) {
-                count = ParrotArray_sizex(ptr);
-                force_array = true;
-                break;
-            }
         }
 
         data_or_null = ptr;
 
         typename_ptr_level--;
+        *strrchr(typename_derefed, '*') = '\0';
     }
 
     if (force_array || count != 1) {
@@ -677,7 +696,8 @@ bool ParrotJSON_serialize(
 
         for (size_t i = 0; i < count; i++) {
             ParrotJSON json;
-            if (!ParrotJSON_serialize(&json, typename, (const uint8_t *)data_or_null + i * element_size, 1, options)) {
+            if (!ParrotJSON_serialize(
+                    &json, typename_derefed, (const uint8_t *)data_or_null + i * element_size, 1, options)) {
                 success = false;
                 goto end;
             }
@@ -833,11 +853,17 @@ bool ParrotJSON_serialize(
 
         ParrotJSONSerializeOptions field_options = options;
 
-        ParrotReflectDescriptionTag field_tag;
+        ParrotReflectDescriptionTag field_reflect_tag;
+        ParrotJSONSerializeTag *field_tag = ParrotScope_alloc(work_scope, ParrotJSONSerializeTag);
         if (ParrotReflect_get_type_field_tag(
-                options.reflect, type, i, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &field_tag)) {
-            field_options.default_tag_or_null = field_tag.value;
+                options.reflect, type, i, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &field_reflect_tag)) {
+            memcpy(field_tag, field_reflect_tag.value, sizeof(ParrotJSONSerializeTag));
         }
+
+        if (field_tag->array_level_or_zero == 0 && strncmp(field_name, "arr_", strlen("arr_")) == 0) {
+            field_tag->array_level_or_zero = 1;
+        }
+        field_options.default_tag_or_null = field_tag;
 
         ParrotJSON field_json;
         if (ParrotJSON_serialize(
