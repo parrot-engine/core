@@ -609,15 +609,17 @@ bool ParrotJSON_serialize(
         if (ParrotReflect_get_type_tag(
                 options.reflect, type, PARROT_TYPE_STRING(ParrotJSONSerializeTag), &reflect_description_tag)) {
             tag_or_null = reflect_description_tag.value;
-
-            if (!options.ignore_custom_serializers) {
-                if (tag_or_null->serialize_or_null) {
-                    custom_serializer = true;
-                }
-            }
-
-            is_ParrotArray = tag_or_null->array_level_or_zero > 0;
         }
+    }
+
+    if (tag_or_null) {
+        if (!options.ignore_custom_serializers) {
+            if (tag_or_null->serialize_or_null) {
+                custom_serializer = true;
+            }
+        }
+
+        is_ParrotArray = tag_or_null->array_level_or_zero > 0;
     }
 
     bool force_array = false;
